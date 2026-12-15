@@ -36,3 +36,10 @@ cd frontend && npx playwright test           # browser E2E on an isolated backen
 `docker compose up --build` runs Postgres + API + 2 workers + Jaeger/Prometheus/Grafana (app on :8080). CI/CD (GitHub Actions), AWS infrastructure (Terraform: ECS Fargate, RDS, ALB, autoscaling, alarms) and the load test are described in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 Docs: `docs/` (architecture, execution model, security, decisions, progress).
+
+## Security page and red-team toolkit
+
+The **Security** page (`/security`) shows the results of `python -m redteam`: an adversarial suite that hijacks the agent on purpose and checks the platform's guardrails still hold (11 attack cases, 56 variants, OWASP LLM Top 10). It also shows an ablation study: attack success rate is 0% with every guardrail on and 57% with all of them off, which proves the tests can fail. The page is read-only and renders saved results from `backend/security_data/`; refresh them with the commands listed on the page. See [redteam/README.md](redteam/README.md) and [docs/REDTEAM_ASR.md](docs/REDTEAM_ASR.md).
+
+![Security page](artifacts/screenshots/10-security.png)
+![Ablation](artifacts/screenshots/11-security-ablation.png)

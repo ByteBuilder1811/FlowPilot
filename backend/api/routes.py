@@ -1469,3 +1469,25 @@ def set_auth_mode(body: dict):
         raise err(409, "no_users", "Create the first admin with /auth/setup first")
     users.set_mode(body["mode"])
     return {"mode": body["mode"]}
+
+
+# --- Security: read-only view of the saved red-team results (produced by `python -m redteam run|ablate`) -----------------------
+_SECURITY_DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "security_data")
+
+
+def _read_saved(name: str):
+    try:
+        with open(os.path.join(_SECURITY_DATA, name), encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+@router.get("/security/redteam")
+def security_redteam():
+    """Latest saved attack-suite run and guardrail ablation. Read-only: nothing here executes an attack, and the lab-only
+    compromised-model provider is never reachable through this endpoint."""
+    return {"run": _read_saved("redteam_latest.json"), "ablation": _read_saved("redteam_ablation.json"),
+            "how_to_refresh": ["python -m redteam run --json backend/security_data/redteam_latest.json",
+                               "python -m redteam ablate --json backend/security_data/redteam_ablation.json"],
+            "caveat": "Scripted compromised model: shows whether the platform's guardrails hold if the model is fully hijacked; says nothing about real-model robustness."}

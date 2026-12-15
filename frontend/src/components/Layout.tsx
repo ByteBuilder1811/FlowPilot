@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Workflow, Bot, Activity, FlaskConical, GitCompareArrows, Plug, Settings, ShieldAlert, PanelLeftClose, PanelLeftOpen, BookOpen, Gauge, BarChart3, LayoutTemplate } from 'lucide-react'
+import { LayoutDashboard, Workflow, Bot, Activity, FlaskConical, GitCompareArrows, Plug, Settings, ShieldAlert, ShieldCheck, PanelLeftClose, PanelLeftOpen, BookOpen, Gauge, BarChart3, LayoutTemplate } from 'lucide-react'
 import { api } from '../api'
 import { useAsync } from '../hooks'
 import { SysLabel } from './ui'
@@ -18,6 +18,7 @@ const NAV = [
   { to: '/insights', label: 'Insights', icon: BarChart3 },
 ]
 const NAV2 = [
+  { to: '/security', label: 'Security', icon: ShieldCheck },
   { to: '/integrations', label: 'Integrations', icon: Plug },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]

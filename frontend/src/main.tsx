@@ -17,6 +17,7 @@ import Insights from './pages/Insights'
 import Templates from './pages/Templates'
 import Knowledge from './pages/Knowledge'
 import Integrations from './pages/Integrations'
+import Security from './pages/Security'
 import SettingsPage from './pages/Settings'
 import { Empty } from './components/ui'
 
@@ -37,6 +38,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="insights" element={<Insights />} />
           <Route path="templates" element={<Templates />} />
           <Route path="knowledge" element={<Knowledge />} />
+          <Route path="security" element={<Security />} />
           <Route path="integrations" element={<Integrations />} />
           <Route path="settings" element={<SettingsPage />} />
           <Route path="*" element={<Empty title="Page not found">That route does not exist.</Empty>} />
