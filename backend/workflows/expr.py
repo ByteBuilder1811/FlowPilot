@@ -1,10 +1,16 @@
 """Constrained expression + template engine. AST-whitelisted; no eval(), no imports, no dunder access."""
 import ast
+import contextvars
 import operator
 import re
 from typing import Any
 
 MAX_EXPR_LEN = 500
+# Work budget per evaluation: characters that amplifying string methods (replace, join) may produce in total. Multiplication is capped
+# separately at 10,000; without this, `('a'*10000).replace('a','b'*300)` built 3 MB from a 50-character expression and chaining two
+# replaces multiplies again (a memory bomb). Normal workflows (inputs are capped at 256 KB) stay far below it.
+MAX_WORK_CHARS = 2_000_000
+_WORK: contextvars.ContextVar = contextvars.ContextVar("expr_work", default=None)
 MAX_NODES = 120
 
 _BIN = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv, ast.Mod: operator.mod}
@@ -32,6 +38,21 @@ def _check(tree: ast.AST):
         if isinstance(node, (ast.Lambda, ast.ListComp, ast.DictComp, ast.SetComp, ast.GeneratorExp, ast.Await, ast.Yield,
                              ast.NamedExpr, ast.JoinedStr, ast.Starred)):
             raise ExprError(f"{type(node).__name__} is not allowed")
+
+
+def _charge(method: str, obj: Any, args: list) -> None:
+    """Estimate the size of the result BEFORE building it and charge it to this evaluation's budget."""
+    budget = _WORK.get()
+    if budget is None:
+        return
+    est = 0
+    if method == "replace" and isinstance(obj, str) and len(args) >= 2 and isinstance(args[0], str) and isinstance(args[1], str):
+        est = len(obj) + (obj.count(args[0]) * max(0, len(args[1]) - len(args[0])) if args[0] else (len(obj) + 1) * len(args[1]))
+    elif method == "join" and isinstance(obj, str) and args and isinstance(args[0], list):
+        est = sum(len(str(x)) for x in args[0]) + len(obj) * max(0, len(args[0]) - 1)
+    budget[0] += est
+    if budget[0] > MAX_WORK_CHARS:
+        raise ExprError("expression exceeds its work budget (result too large)")
 
 
 def _ev(node: ast.AST, env: dict) -> Any:
@@ -100,6 +121,7 @@ def _ev(node: ast.AST, env: dict) -> Any:
         if isinstance(node.func, ast.Attribute) and node.func.attr in _METHODS:
             obj = _ev(node.func.value, env)
             if isinstance(obj, (str, dict, list)):
+                _charge(node.func.attr, obj, args)
                 return getattr(obj, node.func.attr)(*args)
         raise ExprError("call not allowed")
     raise ExprError(f"{type(node).__name__} is not allowed")
@@ -113,12 +135,15 @@ def evaluate(expr: str, env: dict) -> Any:
     except SyntaxError as e:
         raise ExprError(f"syntax error: {e.msg}") from e
     _check(tree)
+    token = _WORK.set([0])
     try:
         return _ev(tree, env)
     except ExprError:
         raise
     except Exception as e:  # noqa: BLE001 — surface as a clean, typed error
         raise ExprError(f"{type(e).__name__}: {e}") from e
+    finally:
+        _WORK.reset(token)
 
 
 def validate_expr(expr: str) -> str | None:
