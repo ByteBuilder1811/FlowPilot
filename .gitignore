@@ -8,3 +8,9 @@ frontend/dist/
 frontend/test-results/
 frontend/playwright-report/
 .env
+
+# Terraform
+.terraform/
+*.tfstate*
+tfplan
+*.tfvars

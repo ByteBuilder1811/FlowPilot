@@ -16,6 +16,8 @@ def upgrade_head():
             conn.exec_driver_sql("PRAGMA foreign_keys=OFF")
             conn.commit()
         with conn.begin():
+            if eng.dialect.name == "postgresql":  # API + N workers start together: serialise migrations (lock auto-releases on commit)
+                conn.exec_driver_sql("SELECT pg_advisory_xact_lock(727274)")
             cfg.attributes["connection"] = conn
             command.upgrade(cfg, "head")
         if sqlite:

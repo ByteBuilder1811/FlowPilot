@@ -1,0 +1,90 @@
+name: Deploy to AWS
+
+# Runs only after CI is green on main (or manually). Authenticates with GitHub OIDC: no long-lived AWS keys exist anywhere.
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false      # never interrupt a rollout half-way
+
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'ap-south-1' }}
+  CLUSTER: flowpilot
+  ECR_REPO: flowpilot
+
+jobs:
+  deploy:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push (immutable git-sha tag)
+        id: build
+        env:
+          IMAGE: ${{ steps.ecr.outputs.registry }}/${{ env.ECR_REPO }}:${{ github.event.workflow_run.head_sha || github.sha }}
+        run: |
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
+
+      - name: Render API task definition
+        id: td-api
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition-arn: ${{ env.CLUSTER }}-api
+          container-name: api
+          image: ${{ steps.build.outputs.image }}
+
+      - name: Render worker task definition
+        id: td-worker
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition-arn: ${{ env.CLUSTER }}-worker
+          container-name: worker
+          image: ${{ steps.build.outputs.image }}
+
+      # API first: it applies DB migrations (advisory-locked), then workers roll onto the new schema.
+      # The ECS deployment circuit breaker rolls back automatically if the new tasks never become healthy.
+      - name: Deploy API
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.td-api.outputs.task-definition }}
+          service: ${{ env.CLUSTER }}-api
+          cluster: ${{ env.CLUSTER }}
+          wait-for-service-stability: true
+
+      - name: Deploy worker
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.td-worker.outputs.task-definition }}
+          service: ${{ env.CLUSTER }}-worker
+          cluster: ${{ env.CLUSTER }}
+          wait-for-service-stability: true
+
+      - name: Post-deploy smoke test
+        run: |
+          for i in $(seq 1 12); do
+            curl -fsS "https://${{ vars.APP_HOSTNAME }}/api/ready" && exit 0
+            sleep 10
+          done
+          echo "smoke test failed" >&2; exit 1

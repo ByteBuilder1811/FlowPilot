@@ -32,4 +32,7 @@ cd frontend && npx playwright test           # browser E2E on an isolated backen
 5. Compare → v1 vs v2 → the case flips to **Improvement**, with the exact config diff.
 6. Run v2 live: the email step pauses for **approval**.
 
+## Production-shaped deployment
+`docker compose up --build` runs Postgres + API + 2 workers + Jaeger/Prometheus/Grafana (app on :8080). CI/CD (GitHub Actions), AWS infrastructure (Terraform: ECS Fargate, RDS, ALB, autoscaling, alarms) and the load test are described in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 Docs: `docs/` (architecture, execution model, security, decisions, progress).

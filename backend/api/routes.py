@@ -33,7 +33,7 @@ from backend.workflows.schema import FORMAT, NODE_TYPES, TRANSFORM_OPS, has_erro
 
 from backend.security import users  # noqa: E402
 
-_READ_EXEMPT = ("/api/health", "/api/session", "/api/auth/", "/api/oauth/callback")
+_READ_EXEMPT = ("/api/health", "/api/ready", "/api/session", "/api/auth/", "/api/oauth/callback")
 
 
 def read_guard(request: Request):
@@ -71,6 +71,20 @@ def iso(d: datetime | None):
 @router.get("/health")
 def health():
     return {"ok": True, "version": "0.1.0", "mode": "local-single-user"}
+
+
+@router.get("/ready")
+def ready():
+    """Readiness: the database answers. Used by the load balancer; /health stays a cheap liveness probe."""
+    from sqlalchemy import text
+
+    from backend.db.session import engine
+    try:
+        with engine().connect() as c:
+            c.execute(text("SELECT 1"))
+    except Exception:  # noqa: BLE001
+        raise err(503, "not_ready", "Database unavailable")
+    return {"ready": True}
 
 
 @router.get("/session")

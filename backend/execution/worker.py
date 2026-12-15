@@ -15,6 +15,7 @@ from backend.db.session import now, session
 from backend.execution import store
 from backend.execution.engine import execute_run
 from backend.execution.state import TERMINAL
+from backend.observability import RUNS_ACTIVE, RUNS_FINISHED, RUNS_STARTED, tracer
 
 log = logging.getLogger("flowpilot.worker")
 
@@ -111,8 +112,11 @@ class Worker:
             if not rid:
                 time.sleep(self.poll)
                 continue
+            RUNS_STARTED.inc()
+            RUNS_ACTIVE.inc()
             try:
-                execute_run(rid)
+                with tracer("flowpilot.worker").start_as_current_span("run.execute", attributes={"flowpilot.run_id": rid}):
+                    execute_run(rid)
             except Exception:  # noqa: BLE001
                 log.exception("run crashed: %s", rid)
                 with session() as s:
@@ -122,6 +126,13 @@ class Worker:
                         store.transition(rid, "failed", error={"code": "worker_crash", "message": "worker crashed"})
                     except Exception:  # noqa: BLE001
                         pass
+            finally:
+                RUNS_ACTIVE.dec()
+                try:
+                    with session() as s:
+                        RUNS_FINISHED.labels(status=s.get(Run, rid).status).inc()
+                except Exception:  # noqa: BLE001 — metrics must never break the worker
+                    pass
 
 
 def wait_for_run(run_id: str, timeout: float = 30, until=TERMINAL | {"waiting_for_approval"}) -> str:

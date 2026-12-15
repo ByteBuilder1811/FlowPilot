@@ -1,3 +1,4 @@
+import os
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -29,7 +30,13 @@ def init_engine(url: str | None = None):
     url = url or config.DB_URL
     if url.startswith("sqlite:///"):
         config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    _engine = create_engine(url, connect_args={"check_same_thread": False, "timeout": 30} if url.startswith("sqlite") else {})
+    if url.startswith("sqlite"):
+        _engine = create_engine(url, connect_args={"check_same_thread": False, "timeout": 30})
+    else:
+        # Server databases: FastAPI runs sync handlers on a 40-thread pool, so the default pool (5 + 10 overflow) makes requests queue
+        # for a connection under load. Size it explicitly; pre_ping + recycle survive RDS failover / idle-connection reaping.
+        _engine = create_engine(url, pool_size=int(os.environ.get("FLOWPILOT_DB_POOL_SIZE", "20")), max_overflow=int(os.environ.get("FLOWPILOT_DB_MAX_OVERFLOW", "20")),
+                                pool_timeout=int(os.environ.get("FLOWPILOT_DB_POOL_TIMEOUT", "10")), pool_pre_ping=True, pool_recycle=1800)
     if url.startswith("sqlite"):
         @event.listens_for(_engine, "connect")
         def _pragmas(dbapi, _):
