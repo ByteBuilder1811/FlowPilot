@@ -1,3 +1,5 @@
+import os
+
 from backend.db.models import ProviderConfiguration, SecretReference
 from backend.db.session import session
 from backend.providers.anthropic import AnthropicProvider
@@ -8,6 +10,9 @@ from backend.providers.mock import MockProvider
 def get_provider(name: str) -> Provider:
     if name == "mock":
         return MockProvider()
+    if name == "mock-hijacked" and os.environ.get("FLOWPILOT_REDTEAM_LAB") == "1":
+        from backend.providers.mock import HijackedMockProvider
+        return HijackedMockProvider()
     if name == "anthropic":
         env = "ANTHROPIC_API_KEY"
         with session() as s:

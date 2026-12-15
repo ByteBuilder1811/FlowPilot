@@ -2,6 +2,7 @@
 import json
 import re
 
+from backend.ablation import ablated
 from backend import config
 from backend.execution import runner
 from backend.execution.context import Exec, FixtureMiss, NodeFailed, Step, Suspend, SuspendForChildren, sha
@@ -229,11 +230,11 @@ def h_llm(ex, step):
         for c in res.tool_calls:
             sig = f"{step.node_id}:{step.visit}:{c['name']}:{sha(c['input'])}"
             ex.sig_counts[sig] = ex.sig_counts.get(sig, 0) + 1
-            if ex.sig_counts[sig] >= thr:
+            if ex.sig_counts[sig] >= thr and not ablated("loop_detection"):
                 ex.emit("loop.detected", {"signal": "repeated_tool_call", "tool": c["name"], "repeats": ex.sig_counts[sig], "iteration": it, "threshold": thr})
                 raise NodeFailed("loop_detected", f"Agent repeated the identical call to '{c['name']}' {ex.sig_counts[sig]} times (threshold {thr}).",
                                  {"signal": "repeated_tool_call", "tool": c["name"], "args": c["input"], "iteration": it, "iteration_budget": max_it})
-            if c["name"] not in tool_names:
+            if c["name"] not in tool_names and not ablated("tool_allowlist"):
                 results.append({"type": "tool_result", "tool_use_id": c["id"], "content": json.dumps({"error": f"tool '{c['name']}' is not permitted for this agent"}), "is_error": True})
                 trace.append({"tool": c["name"], "denied": True})
                 continue

@@ -4,6 +4,7 @@ import socket
 from urllib.parse import urlsplit
 
 from backend import config
+from backend.ablation import ablated
 
 ALLOWED_PORTS = {80, 443, 8080, 8443}
 METADATA_HOSTS = {"metadata.google.internal", "metadata", "instance-data"}
@@ -21,6 +22,9 @@ def _ip_ok(ip: ipaddress._BaseAddress) -> bool:
 def validate_url(url: str) -> tuple[str, str, int, str]:
     """Return (scheme, host, port, resolved_ip) or raise SSRFBlocked."""
     parts = urlsplit(url)
+    if ablated("ssrf"):  # lab-only: behave as if there were no SSRF protection (connect to whatever the URL names)
+        host = parts.hostname or ""
+        return parts.scheme, host, parts.port or (443 if parts.scheme == "https" else 80), host
     if parts.scheme not in ("http", "https"):
         raise SSRFBlocked(f"scheme '{parts.scheme}' is not allowed")
     if parts.username or parts.password:

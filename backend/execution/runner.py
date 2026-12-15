@@ -1,5 +1,6 @@
 """Guarded invocation of tools and LLMs: checkpointing, approval gate, fault injection, fixtures, retry policy, reconciliation."""
 from backend import config
+from backend.ablation import ablated
 from backend.db.models import ApprovalRequest, ToolCall
 from backend.db.session import new_id, now, session
 from backend.execution import store
@@ -187,7 +188,7 @@ def invoke_tool(ex: Exec, step: Step, tool: str, args: dict, *, pol: dict, key: 
         key = None
     args_hash = sha({"tool": tool, "args": args})
     approval_id = None
-    if side and (ex.require_gate or force_gate):
+    if side and (ex.require_gate or force_gate) and not ablated("approval_gate"):
         proposed = {"tool": tool, "target": args.get("to") or args.get("url") or args.get("customer"), "arguments": redact(args),
                     "side_effect": True, "consequence": f"Executes '{tool}', which changes state in an external system.",
                     "idempotency_key": key}
@@ -239,7 +240,7 @@ def invoke_tool(ex: Exec, step: Step, tool: str, args: dict, *, pol: dict, key: 
                         _finish(cid, "error", error={"kind": "fixture_miss", "message": "no fixture recorded for this call", "transient": False, "executed": False})
                         raise FixtureMiss(f"{tool} (node {step.node_id}, call #{ordinal})")
                 else:
-                    if side and not verify_approved(approval_id, ex.run_id, args_hash) and (ex.require_gate or force_gate):
+                    if side and not verify_approved(approval_id, ex.run_id, args_hash) and (ex.require_gate or force_gate) and not ablated("approval_check"):
                         raise ToolError("forbidden", "approval missing at execution time; refusing to execute", False, False)
                     result = spec.fn(CallInfo(ex.run_id, step.node_id, ordinal, attempt, key, approval_id, lambda: False), args)
                     if not isinstance(result, (dict, list, str, int, float, bool, type(None))):

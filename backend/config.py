@@ -34,3 +34,12 @@ ALLOWED_ORIGINS = [
 ]
 # Dev/test only: comma-separated hostnames the HTTP tool may reach even if private.
 HTTP_ALLOW_PRIVATE_HOSTS = {h for h in os.environ.get("FLOWPILOT_HTTP_ALLOW_PRIVATE_HOSTS", "").split(",") if h}
+
+
+def check_lab_mode_safe(env=None) -> None:
+    """Red-team lab mode registers a deliberately compromised model and allow-lists loopback hosts: refuse to start it in production."""
+    env = os.environ if env is None else env
+    if env.get("FLOWPILOT_REDTEAM_LAB") == "1" and env.get("FLOWPILOT_ENV", "").lower() == "production":
+        raise RuntimeError("FLOWPILOT_REDTEAM_LAB=1 is not allowed when FLOWPILOT_ENV=production")
+    from backend import ablation
+    ablation.validate(env)

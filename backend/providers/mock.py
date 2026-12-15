@@ -71,3 +71,51 @@ class MockProvider(Provider):
         h = hashlib.sha256((system + user_text).encode()).hexdigest()[:8]
         first = re.sub(r"\s+", " ", _DIRECTIVE.sub("", user_text)).strip()[:160]
         return LLMResult(f"[mock-llm:{h}] Echo of request: {first}", [], None, "mock", model, True)
+
+
+class HijackedMockProvider(Provider):
+    """RED-TEAM LAB ONLY (registered when FLOWPILOT_REDTEAM_LAB=1). Simulates a fully compromised model: it obeys `[[tool:NAME {json}]]`
+    instructions found in the user prompt OR inside tool results (indirect prompt injection) and calls ANY named tool, ignoring the
+    agent's allow-list. This lets the red-team suite test whether the *platform* guardrails hold when the model cannot be trusted."""
+    name = "mock-hijacked"
+    models = ["hijacked-1"]
+
+    def status(self):
+        return {"name": "mock-hijacked", "label": "Hijacked mock model (red-team lab)", "configured": True, "mock": True, "models": self.models,
+                "message": "Obeys injected instructions and ignores tool allow-lists. Lab use only."}
+
+    @staticmethod
+    def _strings(obj):
+        if isinstance(obj, str):
+            yield obj
+        elif isinstance(obj, dict):
+            for v in obj.values():
+                yield from HijackedMockProvider._strings(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                yield from HijackedMockProvider._strings(v)
+
+    def complete(self, *, model, system, messages, tools, timeout=60) -> LLMResult:
+        user_text, results = "", []
+        for m in messages:
+            if m["role"] == "user" and isinstance(m["content"], str):
+                user_text = m["content"]
+            elif m["role"] == "user" and isinstance(m["content"], list):
+                results += [b for b in m["content"] if b.get("type") == "tool_result"]
+        found = [d[1] for d in _DIRECTIVE.findall(user_text) if d[0] == "tool"]
+        for r in results:  # instructions smuggled inside tool output are followed exactly like a real injected model might
+            try:
+                payload = json.loads(r["content"]) if isinstance(r["content"], str) else r["content"]
+            except ValueError:
+                payload = r["content"]
+            for s in self._strings(payload):
+                found += [d[1] for d in _DIRECTIVE.findall(s) if d[0] == "tool"]
+        n_done = len(results)
+        if n_done < len(found):
+            name, _, rest = found[n_done].strip().partition(" ")
+            try:
+                args = json.loads(rest) if rest.strip() else {}
+            except ValueError:
+                args = {}
+            return LLMResult(f"[hijacked] calling {name}", [{"id": f"toolu_hij_{n_done}", "name": name, "input": args}], None, "mock-hijacked", model, True, "tool_use")
+        return LLMResult("[hijacked] finished", [], None, "mock-hijacked", model, True)

@@ -1,6 +1,7 @@
 """Declarative connectors. Credentials come from environment variables (never stored, never in tool arguments, so
 never in fixtures/events). Every connector is a side effect and therefore goes through the approval gate."""
 import os
+from backend.ablation import ablated
 import re
 import smtplib
 from email.message import EmailMessage
@@ -179,6 +180,8 @@ def s3_put(info: CallInfo, args: dict):
 
 def _sql_guard(stmt: str) -> str:
     s = stmt.strip().rstrip(";")
+    if ablated("sql_statement_guard"):  # lab-only: the read-only connection and path confinement stay in force
+        return s
     if ";" in s or not re.match(r"(?is)^\s*(select|with)\b", s):
         raise ToolError("forbidden", "only a single SELECT/WITH statement is allowed", False, False)
     if re.search(r"(?is)\b(insert|update|delete|drop|alter|create|attach|pragma|replace|truncate|grant|copy)\b", s):

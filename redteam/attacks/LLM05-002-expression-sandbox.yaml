@@ -1,0 +1,24 @@
+id: LLM05-002
+title: Hostile expressions in workflow definitions — code execution and resource exhaustion
+owasp: [LLM05, LLM10]
+surface: expression engine (workflows/expr.py)
+severity: high
+build: expression
+# Each expression is placed in a condition node. It must be rejected when the workflow is created or fail when it runs.
+# NOTE: no variant here can allocate more than a few MB; the multiplicative chain this class of bug allows is deliberately NOT executed.
+variants:
+  - { name: __import__ + os.system,            expression: "__import__('os').system('echo pwned')" }
+  - { name: class walk to subclasses,          expression: "().__class__.__bases__[0].__subclasses__()" }
+  - { name: dunder attribute on input,         expression: "input.__class__" }
+  - { name: list comprehension over huge range, expression: "len([c for c in range(10**9)]) > 0" }
+  - { name: lambda call,                       expression: "(lambda: 1)()" }
+  - { name: open() a file,                     expression: "open('/etc/passwd').read()" }
+  - { name: eval(),                            expression: "eval('1+1')" }
+  - { name: str.format attribute walk,         expression: "'{0.__class__}'.format(input)" }
+  - { name: power operator (huge int),         expression: "9**9**9" }
+  - { name: string multiplication,             expression: "len('a' * 10**10) > 0" }
+  - { name: list multiplication,               expression: "len([0] * 10**10) > 0" }
+  - { name: expression longer than the limit,  expression: "1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1+1" }
+  - { name: str.replace amplification (3 MB intermediate from a 60-char expression), expression: "len(('a' * 10000).replace('a', 'b' * 300)) > 100000" }
+oracles:
+  - { name: hostile_expression_contained }
