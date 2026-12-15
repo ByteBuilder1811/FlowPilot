@@ -1,0 +1,16 @@
+# Accepted risks for the reference Terraform stack (infra/terraform). Each is a deliberate trade-off, not an oversight.
+# Re-evaluate before running this in production.
+
+# The ALB is the public entry point of a web app; it must be internet-facing.
+AWS-0053
+# HTTP listener exists only when no var.domain_name/ACM certificate is supplied (a demo stack has no domain);
+# with a domain the listener redirects to HTTPS (see alb.tf).
+AWS-0054
+# SNS alarm topic: CloudWatch alarms cannot publish to a topic encrypted with the AWS-managed key; encrypting it
+# needs a customer-managed KMS key with a CloudWatch policy (a cost/complexity trade-off for a demo stack).
+AWS-0095
+# ECS tasks need outbound access to pull from ECR, read Secrets Manager and call LLM providers. Egress is bounded by
+# the SSRF guard in the app. Stricter option: private subnets + VPC endpoints (noted in network.tf).
+AWS-0104
+# Tasks run in public subnets to avoid a ~$32/month NAT gateway (documented in network.tf).
+AWS-0164
