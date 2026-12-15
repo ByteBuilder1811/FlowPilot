@@ -18,6 +18,8 @@ RUN pip wheel --wheel-dir /wheels -r requirements.txt
 FROM python:3.13-slim AS runtime
 ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     FLOWPILOT_DATA_DIR=/data FLOWPILOT_LOG_FORMAT=json PORT=8000
+# Patch OS packages published after the base image was built (Trivy gates the build on fixable HIGH/CRITICAL)
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/*
 RUN useradd --system --uid 10001 --home /app --shell /usr/sbin/nologin flowpilot \
  && mkdir -p /data && chown flowpilot /data
 WORKDIR /app
