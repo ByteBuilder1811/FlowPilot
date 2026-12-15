@@ -1,13 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { Background, BackgroundVariant, Controls, MiniMap, ReactFlow, ReactFlowProvider, addEdge, useReactFlow, useEdgesState, useNodesState, type Connection, type Edge, type Node } from '@xyflow/react'
-import { AlertTriangle, CheckCircle2, ChevronDown, Download, GitCommitHorizontal, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Play, Save, Webhook, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, Download, GitCommitHorizontal, Loader2, RotateCcw, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Play, Save, Webhook, X } from 'lucide-react'
 import { api, ApiError } from '../api'
 import { useAsync } from '../hooks'
 import { Button, ErrorState, Loading, Tag, inputCls, Field, SysLabel } from '../components/ui'
 import FlowNode from '../components/FlowNode'
 import Properties from '../components/Properties'
 import { DEFAULT_CONFIG, NODE_META } from '../components/nodeMeta'
+
+const draftKey = (id?: string) => `fp.draft.${id}`
+/** Canonical form of a definition, so a stored local draft can be compared with the server copy. */
+const norm = (name: string, d: any) => JSON.stringify({ name, nodes: (d?.nodes ?? []).map((n: any) => [n.id, n.type, Math.round(n.position?.x ?? 0), Math.round(n.position?.y ?? 0), n.data?.label, n.data?.config ?? {}]),
+  edges: (d?.edges ?? []).map((e: any) => [e.id, e.source, e.sourceHandle ?? 'out', e.target]) })
+const readDraft = (id?: string) => { try { const v = localStorage.getItem(draftKey(id)); return v ? JSON.parse(v) : null } catch { return null } }
+const writeDraft = (id: string | undefined, v: unknown) => { try { localStorage.setItem(draftKey(id), JSON.stringify(v)) } catch { /* storage full/unavailable: the leave prompt still protects */ } }
+const clearDraft = (id?: string) => { try { localStorage.removeItem(draftKey(id)) } catch { /* ignore */ } }
 
 const nodeTypes = Object.fromEntries(Object.keys(NODE_META).map(k => [k, FlowNode]))
 
@@ -25,6 +33,10 @@ function Inner() {
   const [name, setName] = useState('')
   const [dirty, setDirty] = useState(false)
   const [issues, setIssues] = useState<any[]>([])
+  const [vcheck, setVcheck] = useState<'idle' | 'checking' | 'failed'>('idle')   // validation of the CURRENT draft: idle = issues are up to date
+  const [vtick, setVtick] = useState(0)
+  const [recover, setRecover] = useState<{ name: string; definition: any; savedAt: string } | null>(null)
+  const dirtyRef = useRef(false)
   const [saving, setSaving] = useState(false)
   const [toast, setToast] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null)
   const [runOpen, setRunOpen] = useState(false)
@@ -37,17 +49,40 @@ function Inner() {
   const loaded = useRef(false)
   const counter = useRef(1)
 
+  const applyDefinition = useCallback((nm: string, d: any) => {
+    setName(nm)
+    setNodes(d.nodes.map((n: any) => ({ id: n.id, type: n.type, position: n.position, data: n.data })))
+    setEdges(d.edges.map((e: any) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? 'out', targetHandle: 'in', label: e.sourceHandle && e.sourceHandle !== 'out' ? e.sourceHandle : undefined, type: 'smoothstep' })))
+    counter.current = d.nodes.length + 1
+    setTimeout(() => rf.fitView({ padding: 0.2, maxZoom: 1, duration: 200 }), 60)
+  }, [rf, setNodes, setEdges])
+
   useEffect(() => {
     if (!wf.data || loaded.current) return
     loaded.current = true
-    const d = wf.data.draft
-    setName(wf.data.name)
-    setNodes(d.nodes.map((n: any) => ({ id: n.id, type: n.type, position: n.position, data: n.data })))
-    setEdges(d.edges.map((e: any) => ({ id: e.id, source: e.source, target: e.target, sourceHandle: e.sourceHandle ?? 'out', targetHandle: 'in', label: e.sourceHandle && e.sourceHandle !== 'out' ? e.sourceHandle : undefined, type: 'smoothstep' })))
+    applyDefinition(wf.data.name, wf.data.draft)
     setIssues(wf.data.issues)
-    counter.current = d.nodes.length + 1
-    setTimeout(() => rf.fitView({ padding: 0.2, maxZoom: 1, duration: 200 }), 60)
+    // A local draft that differs from the server copy means the last session ended with unsaved edits: offer it back, never apply silently.
+    const saved = readDraft(id)
+    if (saved?.definition && norm(saved.name, saved.definition) !== norm(wf.data.name, wf.data.draft)) setRecover(saved)
+    else clearDraft(id)
   }, [wf.data])
+
+  useEffect(() => { dirtyRef.current = dirty }, [dirty])
+  // Back the unsaved draft up locally (debounced). Paused while a recovered draft is waiting for a decision, so it is never overwritten.
+  useEffect(() => {
+    if (!dirty || !loaded.current || recover) return
+    const t = setTimeout(() => writeDraft(id, { name, definition: toDefinition(), savedAt: new Date().toISOString() }), 500)
+    return () => clearTimeout(t)
+  }, [dirty, nodes, edges, name, recover]) // eslint-disable-line
+  // Leaving the page (refresh, close tab) or the screen (in-app navigation) with unsaved edits is intercepted.
+  useEffect(() => {
+    if (!dirty) return
+    const h = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = '' }
+    window.addEventListener('beforeunload', h)
+    return () => window.removeEventListener('beforeunload', h)
+  }, [dirty])
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirtyRef.current && currentLocation.pathname !== nextLocation.pathname)
 
   const toDefinition = useCallback(() => ({
     format: 'flowpilot.workflow/v1',
@@ -56,12 +91,18 @@ function Inner() {
     policy: wf.data?.draft?.policy ?? {},
   }), [nodes, edges, wf.data])
 
-  // live validation (debounced)
+  // Live validation (debounced). The result is only trusted if it belongs to the latest draft; a failed request is shown as such,
+  // never as the previous "valid".
   useEffect(() => {
     if (!loaded.current) return
-    const t = setTimeout(async () => { try { setIssues((await api.post(`/api/workflows/${id}/validate`, { definition: toDefinition() })).issues) } catch { /* offline */ } }, 400)
-    return () => clearTimeout(t)
-  }, [nodes, edges, id, toDefinition])
+    setVcheck('checking')
+    let stale = false
+    const t = setTimeout(async () => {
+      try { const r = await api.post(`/api/workflows/${id}/validate`, { definition: toDefinition() }); if (!stale) { setIssues(r.issues); setVcheck('idle') } }
+      catch { if (!stale) setVcheck('failed') }
+    }, 400)
+    return () => { stale = true; clearTimeout(t) }
+  }, [nodes, edges, id, toDefinition, vtick])
 
   const worst = useMemo(() => { const m: Record<string, string> = {}; issues.forEach(i => { if (i.node_id) m[i.node_id] = i.level === 'error' || m[i.node_id] === 'error' ? 'error' : 'warning' }); return m }, [issues])
   const viewNodes = useMemo(() => nodes.map(n => ({ ...n, data: { ...n.data, __issue: worst[n.id] } })), [nodes, worst])
@@ -83,14 +124,16 @@ function Inner() {
     setSaving(true)
     try {
       const r = await api.put(`/api/workflows/${id}`, { name, definition: toDefinition() })
-      setIssues(r.issues); setDirty(false)
+      setIssues(r.issues); setVcheck('idle'); setDirty(false); dirtyRef.current = false; clearDraft(id); setRecover(null)
       if (!silent) setToast({ kind: 'ok', text: 'Draft saved' })
       return true
     } catch (e: any) { setToast({ kind: 'err', text: e.message }); return false } finally { setSaving(false) }
   }
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(null), 3500); return () => clearTimeout(t) }, [toast])
 
-  if (wf.error) return <ErrorState error={wf.error} retry={wf.reload} />
+  if (wf.error) return <ErrorState error={wf.error} retry={() => wf.reload()} />
+  const prereq = meta.error ?? agents.error
+  if (prereq) return <ErrorState error={prereq} retry={() => { meta.reload(); agents.reload() }} />
   if (wf.loading || !meta.data || !agents.data) return <Loading />
   const w = wf.data
 
@@ -111,6 +154,13 @@ function Inner() {
           <Button variant="primary" onClick={() => setRunOpen(true)} data-testid="run-open"><Play className="size-4" />Run</Button>
         </div>
       </header>
+      {recover && (
+        <div role="alert" data-testid="recover-banner" className="flex flex-wrap items-center gap-3 border-b border-warn/30 bg-warn/[.07] px-4 py-2 text-[12.5px]">
+          <RotateCcw className="size-4 shrink-0 text-warn" />
+          <span className="min-w-0 flex-1"><b>Unsaved edits from an earlier session were recovered.</b> <span className="text-muted">Local draft from {new Date(recover.savedAt).toLocaleString()} differs from the saved workflow.</span></span>
+          <Button size="sm" variant="primary" data-testid="recover-restore" onClick={() => { applyDefinition(recover.name, recover.definition); setDirty(true); setRecover(null) }}>Restore my edits</Button>
+          <Button size="sm" data-testid="recover-discard" onClick={() => { clearDraft(id); setRecover(null) }}>Discard</Button>
+        </div>)}
       <div className="relative flex min-h-0 flex-1">
         <aside className={`glass-flat flex shrink-0 flex-col border-r border-line transition-[width] duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${palOpen ? 'w-[178px]' : 'w-[52px]'}`} aria-label="Node palette">
           <div className={`flex items-center border-b border-line py-1.5 ${palOpen ? 'justify-between pl-3 pr-1.5' : 'justify-center'}`}>
@@ -141,13 +191,17 @@ function Inner() {
           </ReactFlow>
           {toast && <div role="status" className={`glass fade-in absolute left-1/2 top-3 z-10 -translate-x-1/2 rounded-lg px-3 py-1.5 font-mono text-[12px] ${toast.kind === 'ok' ? 'border-ok/40 text-ok shadow-[0_0_30px_-10px_var(--color-ok)]' : 'border-bad/40 text-bad shadow-[0_0_30px_-10px_var(--color-bad)]'}`}>{toast.text}</div>}
           <div className={`glass hud absolute bottom-3 left-1/2 z-10 w-[min(600px,calc(100%-24px))] -translate-x-1/2 rounded-xl ${errors.length ? 'hud-bad' : ''}`} data-testid="issues">
-            <button className="flex w-full items-center gap-2 px-3 py-2 text-left text-[12.5px]" onClick={() => setShowIssues(s => !s)}>
-              {errors.length ? <AlertTriangle className="size-4 text-bad" /> : <CheckCircle2 className="size-4 text-ok" />}
-              <span className="font-medium">{errors.length ? `${errors.length} error${errors.length > 1 ? 's' : ''} block running` : 'Workflow is valid'}</span>
-              {issues.length - errors.length > 0 && <span className="text-warn">{issues.length - errors.length} warning{issues.length - errors.length > 1 ? 's' : ''}</span>}
+            <div className="flex w-full items-center">
+            <button className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-[12.5px]" onClick={() => setShowIssues(s => !s)} aria-live="polite">
+              {vcheck === 'checking' ? <Loader2 className="size-4 animate-spin text-signal" /> : vcheck === 'failed' ? <AlertTriangle className="size-4 text-warn" /> : errors.length ? <AlertTriangle className="size-4 text-bad" /> : <CheckCircle2 className="size-4 text-ok" />}
+              <span className="font-medium">{vcheck === 'checking' ? 'Checking…' : vcheck === 'failed' ? "Couldn't validate this draft" : errors.length ? `${errors.length} error${errors.length > 1 ? 's' : ''} block running` : 'Workflow is valid'}</span>
+              {vcheck === 'idle' && issues.length - errors.length > 0 && <span className="text-warn">{issues.length - errors.length} warning{issues.length - errors.length > 1 ? 's' : ''}</span>}
+              {vcheck === 'failed' && <span className="truncate text-muted">the last result may be out of date</span>}
               <ChevronDown className={`ml-auto size-4 text-faint transition-transform ${showIssues ? '' : '-rotate-90'}`} />
             </button>
-            {showIssues && issues.length > 0 && <ul className="max-h-32 overflow-auto border-t border-line px-3 py-1.5">{issues.map((i, n) => (
+            {vcheck === 'failed' && <button className="mr-2 rounded-md border border-line px-2 py-1 text-[12px] text-muted hover:text-fg" onClick={() => setVtick(t => t + 1)} data-testid="validate-retry">Retry</button>}
+            </div>
+            {showIssues && issues.length > 0 && <ul className={`max-h-32 overflow-auto border-t border-line px-3 py-1.5 ${vcheck !== 'idle' ? 'opacity-50' : ''}`}>{issues.map((i, n) => (
               <li key={n}><button className="flex w-full items-baseline gap-2 py-0.5 text-left text-[12px] hover:text-fg" onClick={() => i.node_id && setSelected(i.node_id)}>
                 <span className={i.level === 'error' ? 'text-bad' : 'text-warn'}>{i.level}</span><span className="text-muted">{i.node_id && <span className="mono mr-1.5 text-faint">{i.node_id}</span>}{i.message}</span></button></li>))}</ul>}
           </div>
@@ -161,7 +215,18 @@ function Inner() {
             : <WorkflowPanel w={w} reload={() => wf.reload(true)} />}
         </aside>
       </div>
-      {runOpen && <RunDialog id={id!} start={nodes.find(n => n.type === 'start')} blocked={errors.length > 0} save={() => save(true)} onClose={() => setRunOpen(false)} nav={nav} />}
+      {blocker.state === 'blocked' && (
+        <Modal title="Leave without saving?" onClose={() => blocker.reset()}>
+          <div className="space-y-3">
+            <p className="text-[13px] text-muted">“{name || 'This workflow'}” has changes that are not saved. Leaving now would lose them.</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button variant="danger" data-testid="leave-discard" onClick={() => { clearDraft(id); dirtyRef.current = false; setDirty(false); blocker.proceed() }}>Discard changes</Button>
+              <Button data-testid="leave-save" busy={saving} onClick={async () => { if (await save(true)) blocker.proceed() }}>Save and leave</Button>
+              <Button variant="primary" data-testid="leave-stay" data-autofocus="stay" onClick={() => blocker.reset()}>Stay</Button>
+            </div>
+          </div>
+        </Modal>)}
+      {runOpen && <RunDialog id={id!} start={nodes.find(n => n.type === 'start')} blocked={vcheck === 'idle' && errors.length > 0} save={() => save(true)} onClose={() => setRunOpen(false)} nav={nav} />}
       {verOpen && <VersionsDialog w={w} id={id!} dirty={dirty} save={() => save(true)} onClose={() => { setVerOpen(false); wf.reload(true) }} />}
     </div>
   )
@@ -195,11 +260,32 @@ function WorkflowPanel({ w, reload }: { w: any; reload: () => void }) {
   )
 }
 
+const FOCUSABLE = 'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])'
+
+/** Accessible dialog: moves focus in on open (to the element marked data-autofocus, else the first control), traps Tab,
+ *  closes on Escape, and returns focus to whatever opened it. */
 function Modal({ title, onClose, children, wide }: any) {
-  useEffect(() => { const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h) }, [onClose])
+  const box = useRef<HTMLDivElement>(null)
+  const onCloseRef = useRef(onClose); onCloseRef.current = onClose
+  useEffect(() => {
+    const opener = document.activeElement as HTMLElement | null
+    const els = () => Array.from(box.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).filter(e => e.offsetParent !== null)
+    const first = box.current?.querySelector<HTMLElement>('[data-autofocus]') ?? els().find(e => e.getAttribute('aria-label') !== 'Close') ?? els()[0]
+    first?.focus()
+    const h = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.stopPropagation(); onCloseRef.current(); return }
+      if (e.key !== 'Tab') return
+      const f = els(); if (!f.length) return
+      const a = document.activeElement as HTMLElement
+      if (e.shiftKey && (a === f[0] || !box.current?.contains(a))) { e.preventDefault(); f[f.length - 1].focus() }
+      else if (!e.shiftKey && (a === f[f.length - 1] || !box.current?.contains(a))) { e.preventDefault(); f[0].focus() }
+    }
+    window.addEventListener('keydown', h)
+    return () => { window.removeEventListener('keydown', h); if (opener && document.contains(opener)) opener.focus() }
+  }, [])
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-[#03040a]/70 p-4 backdrop-blur-sm" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className={`glass hud hud-violet hairline fade-in max-h-[88vh] w-full overflow-auto rounded-2xl shadow-[0_30px_80px_-20px_rgba(0,0,0,.9)] ${wide ? 'max-w-2xl' : 'max-w-lg'}`}>
+      <div ref={box} role="dialog" aria-modal="true" aria-label={title} className={`glass hud hud-violet hairline fade-in max-h-[88vh] w-full overflow-auto rounded-2xl shadow-[0_30px_80px_-20px_rgba(0,0,0,.9)] ${wide ? 'max-w-2xl' : 'max-w-lg'}`}>
         <header className="flex items-center justify-between border-b border-line px-4 py-3"><h2 className="font-display text-[16px] font-semibold">{title}</h2><button aria-label="Close" onClick={onClose} className="text-muted hover:text-fg"><X className="size-4" /></button></header>
         <div className="p-4">{children}</div>
       </div>
@@ -209,10 +295,19 @@ function Modal({ title, onClose, children, wide }: any) {
 
 function RunDialog({ id, start, blocked, save, onClose, nav }: any) {
   const schema = start?.data?.config?.input_schema ?? {}
-  const sample = Object.fromEntries((schema.required ?? Object.keys(schema.properties ?? {})).map((k: string) => [k, schema.properties?.[k]?.type === 'number' ? 0 : '']))
-  const [text, setText] = useState(JSON.stringify(sample, null, 2))
+  const props: Record<string, any> = schema.properties ?? {}
+  const required: string[] = schema.required ?? []
+  const keys = Object.keys(props)
+  const initial = Object.fromEntries(keys.filter(k => required.includes(k) || props[k].default !== undefined || !required.length).map(k => {
+    const t = props[k]
+    return [k, t.default ?? (t.type === 'number' || t.type === 'integer' ? 0 : t.type === 'boolean' ? false : t.enum?.[0] ?? '')]
+  }))
+  const [vals, setVals] = useState<Record<string, any>>(initial)
+  const [text, setText] = useState(JSON.stringify(initial, null, 2))   // always the exact input that will be sent
   const [err, setErr] = useState<any>(null)
   const [busy, setBusy] = useState(false)
+  const setField = (k: string, v: any) => { const n = { ...vals }; if (v === '' && props[k].type !== 'string') delete n[k]; else n[k] = v; setVals(n); setText(JSON.stringify(n, null, 2)) }
+  const editJson = (t: string) => { setText(t); try { const o = JSON.parse(t); if (o && typeof o === 'object' && !Array.isArray(o)) setVals(o) } catch { /* mid-edit */ } }
   async function go() {
     let input: any
     try { input = JSON.parse(text) } catch { setErr({ message: 'Input is not valid JSON' }); return }
@@ -223,11 +318,25 @@ function RunDialog({ id, start, blocked, save, onClose, nav }: any) {
       nav(`/runs/${r.run_id}`)
     } catch (e: any) { setErr(e instanceof ApiError ? e.detail : { message: e.message }) } finally { setBusy(false) }
   }
+  const raw = <Field label={keys.length ? 'Input (JSON)' : 'Input (JSON)'}><textarea className={`${inputCls} mono`} rows={keys.length ? 5 : 7} value={text} onChange={e => editJson(e.target.value)} aria-label="Run input" /></Field>
   return (
     <Modal title="Run workflow" onClose={onClose}>
       <div className="space-y-3">
         <p className="text-[12.5px] text-muted">Starts a <b>live</b> run. Mock tools and the mock model run locally; side-effecting tools will pause for approval.</p>
-        <Field label="Input (JSON)"><textarea className={`${inputCls} mono`} rows={7} value={text} onChange={e => setText(e.target.value)} aria-label="Run input" /></Field>
+        {keys.length ? <>
+          <div className="space-y-3" data-testid="run-form">{keys.map(k => {
+            const t = props[k], label = `${t.title ?? k}${required.includes(k) ? ' *' : ''}`, v = vals[k]
+            const simple = ['string', 'number', 'integer', 'boolean'].includes(t.type)
+            return <Field key={k} label={label} hint={t.description}>
+              {t.enum ? <select className={inputCls} aria-label={k} value={v ?? ''} onChange={e => setField(k, e.target.value)}>{t.enum.map((o: any) => <option key={String(o)} value={o}>{String(o)}</option>)}</select>
+                : t.type === 'boolean' ? <input type="checkbox" aria-label={k} checked={!!v} onChange={e => setField(k, e.target.checked)} className="size-4 accent-[var(--color-accent)]" />
+                : t.type === 'number' || t.type === 'integer' ? <input className={inputCls} type="number" step={t.type === 'integer' ? 1 : 'any'} aria-label={k} value={v ?? ''} onChange={e => setField(k, e.target.value === '' ? '' : Number(e.target.value))} />
+                : simple ? <input className={inputCls} aria-label={k} value={v ?? ''} onChange={e => setField(k, e.target.value)} />
+                : <span className="text-[12px] text-faint">Structured value ({t.type ?? 'object'}): edit it under Advanced.</span>}
+            </Field>
+          })}</div>
+          <details className="rounded-lg border border-line px-3 py-2"><summary className="cursor-pointer text-[12.5px] text-muted" data-testid="run-advanced">Advanced: raw JSON input</summary><div className="mt-2">{raw}</div></details>
+        </> : raw}
         {blocked && <div className="rounded-md border border-bad/30 bg-bad/5 px-3 py-2 text-[12.5px] text-bad">Fix the validation errors first.</div>}
         {err && <div role="alert" className="rounded-md border border-bad/30 bg-bad/5 px-3 py-2 text-[12.5px] text-bad">{err.message}{err.issues?.filter((i: any) => i.level === 'error').map((i: any, n: number) => <div key={n} className="mt-0.5 text-muted">{i.node_id ? `${i.node_id}: ` : ''}{i.message}</div>)}</div>}
         <div className="flex justify-end gap-2"><Button onClick={onClose}>Cancel</Button><Button variant="primary" busy={busy} disabled={blocked} onClick={go} data-testid="run-start"><Play className="size-4" />Start run</Button></div>

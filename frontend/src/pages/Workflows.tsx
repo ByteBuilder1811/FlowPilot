@@ -13,16 +13,23 @@ export default function Workflows() {
   const [msg, setMsg] = useState<string | null>(null)
   const file = useRef<HTMLInputElement>(null)
 
-  async function create() {
-    const r = await api.post('/api/workflows', { name: name.trim() || 'Untitled workflow' })
-    nav(`/workflows/${r.id}`)
+  // One action at a time: the triggering button shows progress, every action button is locked while it runs, and a failure is
+  // reported inline (same pattern as Import) instead of being lost.
+  const [busy, setBusy] = useState('')
+  async function act(key: string, failLabel: string, fn: () => Promise<void>) {
+    if (busy) return
+    setBusy(key); setMsg(null)
+    try { await fn() } catch (e: any) { setMsg(`${failLabel}: ${e.message}`) } finally { setBusy('') }
   }
+  const create = () => act('create', "Couldn't create the workflow", async () => { const r = await api.post('/api/workflows', { name: name.trim() || 'Untitled workflow' }); nav(`/workflows/${r.id}`) })
+  const loadSample = (key: string) => act(`ex:${key}`, "Couldn't load the sample", async () => nav(`/workflows/${(await api.post(`/api/examples/${key}/load`)).id}`))
+  const dup = (w: any) => act(`dup:${w.id}`, `Couldn't duplicate "${w.name}"`, async () => { await api.post(`/api/workflows/${w.id}/duplicate`); await reload() })
+  const del = (w: any) => { if (confirm(`Delete "${w.name}"? Its run history is kept.`)) act(`del:${w.id}`, `Couldn't delete "${w.name}"`, async () => { await api.del(`/api/workflows/${w.id}`); await reload() }) }
   async function importFile(f: File) {
+    setMsg(null)
     try { const r = await api.post('/api/workflows/import', JSON.parse(await f.text())); nav(`/workflows/${r.id}`) }
     catch (e: any) { setMsg(`Import failed: ${e.message}`) }
   }
-  async function dup(id: string) { await api.post(`/api/workflows/${id}/duplicate`); reload() }
-  async function del(w: any) { if (confirm(`Delete "${w.name}"? Its run history is kept.`)) { await api.del(`/api/workflows/${w.id}`); reload() } }
 
   if (error) return <ErrorState error={error} retry={reload} />
   return (
@@ -32,13 +39,13 @@ export default function Workflows() {
         <Button onClick={() => file.current?.click()}><Upload className="size-4" />Import</Button>
       </>} />
       <div className="boot space-y-5 p-6 max-sm:p-4">
-        {msg && <div role="alert" className="rounded-md border border-bad/30 bg-bad/5 px-3 py-2 text-bad">{msg}</div>}
+        {msg && <div role="alert" data-testid="action-error" className="flex items-start justify-between gap-3 rounded-md border border-bad/30 bg-bad/5 px-3 py-2 text-bad"><span>{msg}</span><button className="text-[12px] text-muted hover:text-fg" onClick={() => setMsg(null)} aria-label="Dismiss">Dismiss</button></div>}
         <Panel title="New workflow">
           <form className="flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); create() }}>
             <div className="w-80 max-sm:w-full"><Field label="Name"><input className={inputCls} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Support triage" aria-label="Workflow name" /></Field></div>
-            <Button variant="primary" type="submit"><Plus className="size-4" />Create</Button>
+            <Button variant="primary" type="submit" busy={busy === 'create'} disabled={!!busy}><Plus className="size-4" />Create</Button>
             <span className="mx-2 font-mono text-[10.5px] uppercase tracking-[.12em] text-faint">or load a sample</span>
-            {(meta.data?.examples ?? []).map((e: any) => <Button key={e.key} type="button" onClick={async () => nav(`/workflows/${(await api.post(`/api/examples/${e.key}/load`)).id}`)} title={e.description}>{e.name.replace(' (sample)', '')}</Button>)}
+            {(meta.data?.examples ?? []).map((e: any) => <Button key={e.key} type="button" busy={busy === `ex:${e.key}`} disabled={!!busy} onClick={() => loadSample(e.key)} title={e.description}>{e.name.replace(' (sample)', '')}</Button>)}
           </form>
         </Panel>
         <Panel pad={false}>
@@ -56,8 +63,8 @@ export default function Workflows() {
                   <td className="px-3 py-2.5 text-muted">{ago(w.updated_at)}</td>
                   <td className="px-3 py-2.5"><div className="flex justify-end gap-1">
                     <a href={`/api/workflows/${w.id}/export`} download={`${w.name}.flowpilot.json`}><Button size="sm" variant="ghost" aria-label="Export"><Download className="size-3.5" /></Button></a>
-                    <Button size="sm" variant="ghost" aria-label="Duplicate" onClick={() => dup(w.id)}><Copy className="size-3.5" /></Button>
-                    <Button size="sm" variant="ghost" aria-label="Delete" onClick={() => del(w)}><Trash2 className="size-3.5" /></Button></div></td>
+                    <Button size="sm" variant="ghost" aria-label="Duplicate" busy={busy === `dup:${w.id}`} disabled={!!busy} onClick={() => dup(w)}><Copy className="size-3.5" /></Button>
+                    <Button size="sm" variant="ghost" aria-label="Delete" busy={busy === `del:${w.id}`} disabled={!!busy} onClick={() => del(w)}><Trash2 className="size-3.5" /></Button></div></td>
                 </tr>))}</tbody>
             </table></div>)}
         </Panel>

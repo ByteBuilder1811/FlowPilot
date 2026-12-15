@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { E, N, apiCtx, badge, loadExample, makeWorkflow, runFromStudio } from './helpers'
+import { E, N, apiCtx, badge, fillRunInput, loadExample, makeWorkflow, runFromStudio } from './helpers'
 
 test('A: create, save, run, inspect, refresh — run persists', async ({ page }) => {
   await page.goto('/workflows')
@@ -14,7 +14,7 @@ test('A: create, save, run, inspect, refresh — run persists', async ({ page })
   await expect(page.getByRole('status').first()).toContainText('Draft saved')
   // an unconnected transform is only a warning, so the workflow still runs
   await page.getByTestId('run-open').click()
-  await page.getByLabel('Run input').fill('{"name":"ada"}')
+  await fillRunInput(page, { name: 'ada' })
   await page.getByTestId('run-start').click()
   await expect(page).toHaveURL(/\/runs\/run_/)
   await expect(badge(page)).toHaveAttribute('data-status', 'succeeded')
@@ -51,7 +51,7 @@ test('B: transient failure is retried within the bound and the attempt history i
   await page.getByTestId('save').click()
   await expect(page.getByRole('status').first()).toContainText('Draft saved')
   await page.getByTestId('run-open').click()
-  await page.getByLabel('Run input').fill('{"customer":"acme"}')
+  await fillRunInput(page, { customer: 'acme' })
   await page.getByTestId('run-start').click()
   await expect(page).toHaveURL(/\/runs\/run_/)
   // the email step is gated: approve it

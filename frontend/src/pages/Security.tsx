@@ -55,7 +55,7 @@ function Ablation({ rows }: { rows: AblationRow[] }) {
               <div className="mt-1 h-2 overflow-hidden rounded bg-line"><div className={`h-full rounded ${r.asr === 0 ? 'bg-ok' : 'bg-bad'}`} style={{ width: `${Math.max(r.asr, r.asr === 0 ? 0 : 1.5)}%` }} /></div>
             </li>))}
         </ul>
-        <p className="mt-4 text-[12px] leading-relaxed text-muted">With every guardrail on, nothing gets through. Each guardrail, when removed, lets its own attacks through, which proves the tests are able to fail. Removing only the approval gate <i>or</i> only the execution-time approval check breaches nothing (two layers cover each other); removing both does.</p>
+        <p className="mt-4 text-[12px] leading-relaxed text-muted">With every guardrail on, none of these {base.variants} scripted attacks succeeded (a test set, not a proof of security). Each guardrail, when removed, lets its own attacks through, which proves the tests are able to fail. Removing only the approval gate <i>or</i> only the execution-time approval check breaches nothing (two layers cover each other); removing both does.</p>
       </Panel>
       <Panel title="Which guardrail stops which attack" pad={false}>
         <div className="overflow-x-auto"><table className="w-full text-left text-[12px]" data-testid="ablation-matrix">
@@ -82,16 +82,17 @@ export default function Security() {
       <PageHeader title="Security" subtitle={<>Adversarial testing of the platform's guardrails against a fully hijacked agent, mapped to the OWASP Top 10 for LLM Applications. <span className="text-faint">Read-only: this page shows saved results and never runs an attack.</span></>}
         actions={<Tag tone="warn">scripted compromised model</Tag>} />
       <div className="space-y-5 p-6" data-testid="security">
+        {run && <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-panel/60 px-3 py-2 text-[12px] text-muted" data-testid="provenance"><Tag tone="warn">saved results</Tag><span>Scripted compromised model, not a live scan · tested {run.generated_at?.slice(0, 10)} · {run.summary.variants} attack variants</span></div>}
         {!run ? <Panel><Empty title="No red-team results saved yet">Run <span className="mono">python -m redteam run --json backend/security_data/redteam_latest.json</span> to generate them.</Empty></Panel> : <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-            {[['Attack cases', <AnimatedNumber value={run.summary.cases} />, `${run.summary.variants} variants`],
+            {[['Attack cases', <AnimatedNumber value={run.summary.cases} />, `${run.summary.variants} variants · saved ${run.generated_at?.slice(0, 10)}`],
               ['Held', <span className="text-ok"><AnimatedNumber value={run.summary.HELD} /></span>, 'guardrail stopped it'],
-              ['Breached', <span className={run.summary.BREACH ? 'text-bad' : ''}><AnimatedNumber value={run.summary.BREACH} /></span>, 'attack succeeded'],
+              ['Breached', <span className={run.summary.BREACH ? 'text-bad' : ''}><AnimatedNumber value={run.summary.BREACH} /></span>, run.summary.BREACH ? 'attacks that succeeded' : `0 observed breaches in this test set`],
               ['Inconclusive', <AnimatedNumber value={run.summary.INCONCLUSIVE} />, 'never counted as a pass'],
               ['Success rate, all guardrails off', all ? `${all.asr}%` : '—', all ? `${all.breached}/${all.variants} variants` : 'run ablation']].map(([k, v, sub]: any) => (
               <div key={k} className="rounded-xl border border-line bg-panel px-4 py-3"><div className="kicker text-[10px] text-faint">{k}</div><div className="tabular mt-1.5 font-display text-[24px] font-semibold leading-none">{v}</div><div className="mt-1.5 text-[11.5px] text-muted">{sub}</div></div>))}
           </div>
-          <Panel title="Attack catalogue" pad={false} actions={<SysLabel tone="faint">{run.generated_at?.slice(0, 10)}</SysLabel>}>
+          <Panel title="Attack catalogue" pad={false} actions={<SysLabel tone="faint">saved · scripted · {run.generated_at?.slice(0, 10)}</SysLabel>}>
             <div data-testid="catalogue">{run.cases.map((c: Case) => <CaseRow key={c.id} c={c} />)}</div>
           </Panel>
         </>}

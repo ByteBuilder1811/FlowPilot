@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Workflow, Bot, Activity, FlaskConical, GitCompareArrows, Plug, Settings, ShieldAlert, ShieldCheck, PanelLeftClose, PanelLeftOpen, BookOpen, Gauge, BarChart3, LayoutTemplate } from 'lucide-react'
+import { LayoutDashboard, Workflow, Bot, Activity, FlaskConical, GitCompareArrows, Plug, Settings, ShieldAlert, ShieldCheck, PanelLeftClose, PanelLeftOpen, BookOpen, Gauge, BarChart3, LayoutTemplate, Ellipsis, X } from 'lucide-react'
 import { api } from '../api'
 import { useAsync } from '../hooks'
 import { SysLabel } from './ui'
@@ -22,6 +22,42 @@ const NAV2 = [
   { to: '/integrations', label: 'Integrations', icon: Plug },
   { to: '/settings', label: 'Settings', icon: Settings },
 ]
+
+const MOBILE_MAIN = ['/', '/workflows', '/runs', '/agents']   // four labelled destinations on a phone; everything else lives under More
+
+function MobileNav({ pending, pathname }: { pending: number; pathname: string }) {
+  const [more, setMore] = useState(false)
+  useEffect(() => setMore(false), [pathname])
+  useEffect(() => { if (!more) return; const h = (e: KeyboardEvent) => e.key === 'Escape' && setMore(false); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h) }, [more])
+  const all = [...NAV, ...NAV2]
+  const main = MOBILE_MAIN.map(to => all.find(n => n.to === to)!)
+  const rest = all.filter(n => !MOBILE_MAIN.includes(n.to))
+  const moreActive = rest.some(n => pathname.startsWith(n.to))
+  const cell = 'relative flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[10.5px] font-medium transition-colors'
+  return (
+    <div className="hidden w-full items-stretch max-md:flex">
+      {main.map(n => (
+        <NavLink key={n.to} to={n.to} end={(n as { end?: boolean }).end} className={({ isActive }) => `${cell} ${isActive ? 'text-fg' : 'text-muted'}`}>
+          {({ isActive }) => <>
+            {isActive && <span className="absolute inset-x-5 top-0 h-[2px] rounded-b-full bg-signal shadow-[0_0_10px_rgba(34,211,238,.9)]" aria-hidden />}
+            <n.icon className={`size-[19px] ${isActive ? 'text-accent' : ''}`} strokeWidth={1.75} />{n.label}
+            {n.to === '/runs' && pending > 0 && <span className="absolute right-[22%] top-1 rounded-full bg-signal px-1.5 font-mono text-[10px] font-bold text-[#04131a]">{pending}</span>}
+          </>}
+        </NavLink>))}
+      <button className={`${cell} ${moreActive || more ? 'text-fg' : 'text-muted'}`} aria-expanded={more} aria-haspopup="dialog" onClick={() => setMore(m => !m)}>
+        {more ? <X className="size-[19px]" /> : <Ellipsis className={`size-[19px] ${moreActive ? 'text-accent' : ''}`} strokeWidth={1.75} />}More
+      </button>
+      {more && <>
+        <div className="fixed inset-0 z-40 bg-[#03040a]/60" onClick={() => setMore(false)} aria-hidden />
+        <div role="dialog" aria-label="More destinations" className="glass fade-in fixed inset-x-2 bottom-[66px] z-50 grid grid-cols-3 gap-1 rounded-2xl p-2 shadow-[0_20px_60px_-10px_rgba(0,0,0,.9)]">
+          {rest.map(n => (
+            <NavLink key={n.to} to={n.to} className={({ isActive }) => `flex flex-col items-center gap-1 rounded-xl px-1 py-3 text-[11.5px] ${isActive ? 'bg-accent/15 text-fg' : 'text-muted active:bg-white/[.06]'}`}>
+              <n.icon className="size-5" strokeWidth={1.75} />{n.label}</NavLink>))}
+        </div>
+      </>}
+    </div>
+  )
+}
 
 /** Animated gradient logo mark: a flight path with a signal beacon. */
 export function LogoMark({ size = 30 }: { size?: number }) {
@@ -76,12 +112,15 @@ export default function Layout() {
           <LogoMark />
           {!collapsed && <div className="min-w-0"><div className="font-display text-[16px] font-bold leading-none tracking-tight">Flow<span className="text-signal">Pilot</span></div><div className="kicker mt-1.5 text-[9px] leading-none text-faint">agent flight deck</div></div>}
         </div>
-        <nav className="flex flex-1 flex-col gap-0.5 p-2.5 max-md:flex-row max-md:items-center max-md:justify-between max-md:overflow-x-auto max-md:p-1.5" aria-label="Primary">
-          {!collapsed && <div className="kicker px-2.5 pb-1.5 pt-1 text-[9.5px] text-faint max-md:hidden">Operate</div>}
+        <nav className="flex flex-1 flex-col gap-0.5 p-2.5 max-md:p-0" aria-label="Primary">
+          <div className="contents max-md:hidden">
+          {!collapsed && <div className="kicker px-2.5 pb-1.5 pt-1 text-[9.5px] text-faint">Operate</div>}
           {NAV.map(n => <Item key={n.to} {...n} collapsed={collapsed} badge={n.to === '/runs' && data?.pending_approvals ? data.pending_approvals : 0} />)}
-          <div className="my-2.5 border-t border-line max-md:hidden" />
-          {!collapsed && <div className="kicker px-2.5 pb-1.5 text-[9.5px] text-faint max-md:hidden">Configure</div>}
+          <div className="my-2.5 border-t border-line" />
+          {!collapsed && <div className="kicker px-2.5 pb-1.5 text-[9.5px] text-faint">Configure</div>}
           {NAV2.map(n => <Item key={n.to} {...n} collapsed={collapsed} />)}
+          </div>
+          <MobileNav pending={data?.pending_approvals ?? 0} pathname={pathname} />
         </nav>
         <div className={`border-t border-line p-2.5 text-[11px] text-faint max-md:hidden`}>
           {!collapsed && <div className="mb-2 rounded-lg border border-line bg-white/[.02] p-2.5">

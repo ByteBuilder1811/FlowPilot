@@ -21,8 +21,15 @@ export const E = (s: string, t: string, h = 'out') => ({ id: `e_${s}_${h}_${t}`,
 export async function runFromStudio(page: Page, wid: string, input: any) {
   await page.goto(`/workflows/${wid}`)
   await page.getByTestId('run-open').click()
-  await page.getByLabel('Run input').fill(JSON.stringify(input))
+  await fillRunInput(page, input)
   await page.getByTestId('run-start').click()
   await expect(page).toHaveURL(/\/runs\/run_/)
 }
 export const badge = (page: Page) => page.getByTestId('status-badge').first()
+
+/** Fills the Run dialog's input. Workflows with an input schema show a form; the exact JSON lives under "Advanced". */
+export async function fillRunInput(page: Page, input: unknown) {
+  const adv = page.getByTestId('run-advanced')
+  if (await adv.count()) await adv.click()
+  await page.getByLabel('Run input').fill(JSON.stringify(input))
+}

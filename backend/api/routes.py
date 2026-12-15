@@ -577,7 +577,8 @@ def list_runs(workflow_id: str | None = None, status: str | None = None, mode: s
         if workflow_id:
             q = q.filter_by(workflow_id=workflow_id)
         if status:
-            q = q.filter_by(status=status)
+            wanted = [x for x in status.split(",") if x]          # "failed,timed_out" = both; the Overview card links here
+            q = q.filter(Run.status.in_(wanted)) if len(wanted) > 1 else q.filter_by(status=wanted[0]) if wanted else q
         if mode:
             q = q.filter_by(mode=mode)
         total = q.count()

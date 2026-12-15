@@ -74,11 +74,12 @@ export default function Dashboard() {
   const meta = useAsync(() => api.get('/api/meta'), [])
   const nav = useNavigate()
   const [busy, setBusy] = useState('')
+  const [exErr, setExErr] = useState('')
   const approvals = useAsync(() => api.get('/api/approvals?status=pending'), [], 3000)
 
   async function loadExample(key: string) {
-    setBusy(key)
-    try { const r = await api.post(`/api/examples/${key}/load`); nav(`/workflows/${r.id}`) } finally { setBusy('') }
+    setBusy(key); setExErr('')
+    try { const r = await api.post(`/api/examples/${key}/load`); nav(`/workflows/${r.id}`) } catch (e: any) { setExErr(`Couldn't load the example: ${e.message}`) } finally { setBusy('') }
   }
   if (loading && !data) return <Loading />
   if (error && !data) return <ErrorState error={error} retry={reload} />
@@ -91,27 +92,10 @@ export default function Dashboard() {
     <>
       <PageHeader title="Overview" subtitle="Live view of your workspace. Everything below is read from your persisted runs." actions={<Button variant="primary" onClick={() => nav('/workflows')}><Plus className="size-4" />New workflow</Button>} />
       <div className="boot space-y-5 p-6 max-sm:p-4">
-        <Hero d={d} />
-        {empty && (
-          <Panel hud="violet">
-            <Empty icon={<Play className="size-6" />} title="Start with a working example"
-              action={<div className="flex flex-wrap justify-center gap-2">{(meta.data?.examples ?? []).map((e: any) => <Button key={e.key} busy={busy === e.key} variant={e.key === 'resilient' ? 'primary' : 'secondary'} onClick={() => loadExample(e.key)}>{e.name}</Button>)}</div>}>
-              Examples are clearly marked as samples and run entirely on mock tools and a deterministic mock model, so no credentials are needed.
-            </Empty>
-          </Panel>
-        )}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-          <Stat label="Live runs" value={d.total_runs} icon={<Activity className="size-3.5" />} tone="var(--color-signal)" sub={`${d.workflow_count} workflow${d.workflow_count === 1 ? '' : 's'}`} to="/runs" />
-          <Stat label="Succeeded" value={rc.succeeded ?? 0} icon={<CircleCheck className="size-3.5" />} tone="var(--color-ok)" />
-          <Stat label="Failed / timed out" value={failed} icon={<CircleX className="size-3.5" />} tone="var(--color-bad)" to="/runs?status=failed" />
-          <Stat label="Pending approvals" value={d.pending_approvals} icon={<Hand className="size-3.5" />} tone="var(--color-accent)" sub={d.pending_approvals ? 'Runs are paused for you' : 'Nothing waiting'} />
-          <Stat label="Regression cases" value={d.case_count} icon={<FlaskConical className="size-3.5" />} sub={d.case_count ? `${d.regression_status.passed} pass · ${d.regression_status.failed} fail · ${d.regression_status.inconclusive} inconclusive` : 'None saved yet'} to="/lab" />
-        </div>
-
         {(approvals.data?.length ?? 0) > 0 && (
           <section className="glass hud hud-violet sweep sweep-violet overflow-hidden rounded-xl border-accent/40 shadow-[0_0_50px_-20px_rgba(161,148,255,.8)]">
             <header className="relative flex items-center justify-between border-b border-accent/20 px-4 py-2.5">
-              <h2 className="flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[.14em] text-accent"><ShieldCheck className="size-3.5" />Waiting for your decision</h2>
+              <h2 className="flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[.14em] text-accent"><ShieldCheck className="size-3.5" />Needs your decision</h2>
               <Led on={Math.min(5, approvals.data!.length)} color="var(--color-accent)" chase />
             </header>
             <ul className="relative">{approvals.data!.map((a: any) => (
@@ -122,6 +106,23 @@ export default function Dashboard() {
               </li>))}</ul>
           </section>
         )}
+
+        <Hero d={d} />
+        {empty && (
+          <Panel hud="violet">
+            <Empty icon={<Play className="size-6" />} title="Start with a working example"
+              action={<div className="flex flex-wrap justify-center gap-2">{(meta.data?.examples ?? []).map((e: any) => <Button key={e.key} busy={busy === e.key} variant={e.key === 'resilient' ? 'primary' : 'secondary'} onClick={() => loadExample(e.key)}>{e.name}</Button>)}</div>}>
+              {exErr && <span role="alert" className="mb-2 block text-bad">{exErr}</span>}Examples are clearly marked as samples and run entirely on mock tools and a deterministic mock model, so no credentials are needed.
+            </Empty>
+          </Panel>
+        )}
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+          <Stat label="Live runs" value={d.total_runs} icon={<Activity className="size-3.5" />} tone="var(--color-signal)" sub={`${d.workflow_count} workflow${d.workflow_count === 1 ? '' : 's'}`} to="/runs?mode=live" />
+          <Stat label="Succeeded" value={rc.succeeded ?? 0} icon={<CircleCheck className="size-3.5" />} tone="var(--color-ok)" />
+          <Stat label="Failed / timed out" value={failed} icon={<CircleX className="size-3.5" />} tone="var(--color-bad)" sub="live runs only" to="/runs?status=failed,timed_out&mode=live" />
+          <Stat label="Pending approvals" value={d.pending_approvals} icon={<Hand className="size-3.5" />} tone="var(--color-accent)" sub={d.pending_approvals ? 'Runs are paused for you' : 'Nothing waiting'} />
+          <Stat label="Regression cases" value={d.case_count} icon={<FlaskConical className="size-3.5" />} sub={d.case_count ? `${d.regression_status.passed} pass · ${d.regression_status.failed} fail · ${d.regression_status.inconclusive} inconclusive` : 'None saved yet'} to="/lab" />
+        </div>
 
         <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
           <Panel title="Recent runs" pad={false} actions={<Link to="/runs" className="font-mono text-[11px] text-accent hover:text-signal">All runs →</Link>}>
