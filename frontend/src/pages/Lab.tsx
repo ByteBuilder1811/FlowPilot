@@ -74,12 +74,12 @@ function CaseDetail({ id, onChanged, versions }: { id: string; onChanged: () => 
       </Panel>
 
       <Panel title="Result history" pad={false}>
-        {d.results.length ? <table className="w-full text-left text-[12.5px]"><thead><tr className="border-b border-line font-mono text-[10px] uppercase tracking-[.12em] text-faint"><th className="px-4 py-2">Version</th><th>Result</th><th>Checks</th><th>Retries</th><th>Duration</th><th /></tr></thead><tbody>
+        {d.results.length ? <table className="w-full text-left text-[12.5px]"><thead><tr className="border-b border-line text-[11.5px] text-faint font-medium"><th className="px-4 py-2">Version</th><th>Result</th><th>Checks</th><th>Retries</th><th>Duration</th><th /></tr></thead><tbody>
           {d.results.map((r: any) => <tr key={r.id} className="border-b border-line/60 last:border-0"><td className="px-4 py-2">v{r.version_no}</td><td><StatusBadge status={r.status} /></td>
             <td className="text-muted">{r.checks.filter((k: any) => k.passed).length}/{r.checks.length} passed</td><td className="tabular text-muted">{r.metrics.retries}</td><td className="tabular text-muted">{fmtDur(r.metrics.duration_ms)}</td><td className="px-4 text-right"><Link className="text-accent hover:underline" to={`/runs/${r.run_id}`}>run</Link></td></tr>)}</tbody></table>
           : <Empty title="Not replayed yet">Press “Replay case” to run it against a version.</Empty>}
       </Panel>
-      <details><summary className="cursor-pointer font-mono text-[11px] uppercase tracking-[.1em] text-muted hover:text-fg">Recorded fixtures ({d.fixtures.length}) — sanitized</summary><div className="mt-2"><Json value={d.fixtures} max={300} /></div></details>
+      <details><summary className="cursor-pointer text-[11px] text-muted hover:text-fg font-medium">Recorded fixtures ({d.fixtures.length}) — sanitized</summary><div className="mt-2"><Json value={d.fixtures} max={300} /></div></details>
     </div>
   )
 }

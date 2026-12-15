@@ -30,7 +30,7 @@ function RetrySection({ c, set }: any) {
   const r = c.retry
   return (
     <fieldset className="space-y-2 rounded-xl border border-line bg-white/[.02] p-3">
-      <legend className="px-1 font-mono text-[9.5px] font-semibold uppercase tracking-[.16em] text-signal">Reliability</legend>
+      <legend className="px-1 text-[11.5px] font-semibold text-muted">Reliability</legend>
       <label className="flex items-center gap-2 text-[12.5px]"><input type="checkbox" checked={!!r} onChange={e => set({ retry: e.target.checked ? { max_attempts: 3, backoff_ms: 500, max_backoff_ms: 8000, safe_to_retry: false } : undefined })} />Retry transient failures</label>
       {r && <div className="grid grid-cols-3 gap-2">
         <Num label="Attempts" min={1} max={5} k="max_attempts" c={r} set={(p: any) => set({ retry: { ...r, ...p } })} />
@@ -45,7 +45,7 @@ function RetrySection({ c, set }: any) {
 function ActionSection({ c, set, tool }: any) {
   return (
     <fieldset className="space-y-2 rounded-xl border border-line bg-white/[.02] p-3">
-      <legend className="px-1 font-mono text-[9.5px] font-semibold uppercase tracking-[.16em] text-signal">Safety</legend>
+      <legend className="px-1 text-[11.5px] font-semibold text-muted">Safety</legend>
       <label className="flex items-center gap-2 text-[12.5px]"><input type="checkbox" checked={!!c.requires_approval} onChange={e => set({ requires_approval: e.target.checked })} />Always require human approval</label>
       <p className="text-[11px] text-faint">Side-effecting tools need approval anyway while the workspace policy is on (Settings).</p>
       {tool?.supports_idempotency_key && <T label="Idempotency key" k="idempotency_key" c={c} set={set} mono ph="{{ run.id }}-welcome-email" hint="Lets FlowPilot retry safely: the remote system dedupes on this key." />}
@@ -69,7 +69,7 @@ export default function Properties({ node, meta, agents, workflows, onChange, on
     <div className="space-y-3 p-4" data-testid="properties">
       <div className="-mx-4 -mt-4 mb-1 flex items-center justify-between border-b border-line py-3 pl-4 pr-10" style={{ background: `linear-gradient(100deg, ${m.color}24, transparent 70%)` }}>
         <div className="flex min-w-0 items-center gap-2.5"><span className="grid size-8 shrink-0 place-items-center rounded-lg" style={{ background: m.color + '26', color: m.color, boxShadow: `inset 0 0 0 1px ${m.color}55, 0 0 18px -6px ${m.color}` }}><m.icon className="size-4" /></span>
-          <div className="min-w-0"><div className="font-mono text-[9.5px] uppercase tracking-[.16em]" style={{ color: m.color }}>module // {type}</div><div className="font-display truncate text-[15px] font-semibold">{m.label}</div></div></div>
+          <div className="min-w-0"><div className="text-[11.5px] font-medium" style={{ color: m.color }}>{type} node</div><div className="font-display truncate text-[15px] font-semibold">{m.label}</div></div></div>
         {type !== 'start' && <Button size="sm" variant="ghost" aria-label="Delete node" onClick={onDelete}><Trash2 className="size-3.5" /></Button>}
       </div>
       <p className="text-[12px] text-muted">{m.blurb}</p>
@@ -104,7 +104,7 @@ export default function Properties({ node, meta, agents, workflows, onChange, on
             <span><span className="mono">{t.name}</span>{t.side_effect && <span className="ml-1.5"><Tag tone="warn">side effect</Tag></span>}</span></label>))}</div></Field>
         <div className="grid grid-cols-2 gap-2"><Num label="Max iterations" min={1} max={25} k="max_iterations" c={c} set={set} /><Num label="Timeout (s)" k="timeout_s" c={c} set={set} /></div>
         <Field label="On tool failure"><select className={inputCls} value={c.tool_error ?? 'fail'} aria-label="On tool failure" onChange={e => set({ tool_error: e.target.value })}><option value="fail">Fail the step</option><option value="report_to_model">Report error to the model</option></select></Field>
-        <fieldset className="space-y-2 rounded-md border border-line p-3"><legend className="px-1 text-[11px] font-semibold uppercase tracking-wider text-muted">Memory</legend>
+        <fieldset className="space-y-2 rounded-md border border-line p-3"><legend className="px-1 text-[11px] font-semibold text-muted">Memory</legend>
           <label className="flex items-center gap-2 text-[12.5px]"><input type="checkbox" checked={!!c.memory?.enabled} onChange={e => set({ memory: { window: 6, key: '{{ run.id }}', ...(c.memory ?? {}), enabled: e.target.checked } })} aria-label="Enable memory" />Remember conversation history</label>
           {c.memory?.enabled && <div className="grid grid-cols-[1fr_90px] gap-2"><T label="Memory key (e.g. chat session)" k="key" c={c.memory} set={(p: any) => set({ memory: { ...c.memory, ...p } })} mono ph="{{ input.session }}" /><Num label="Window" min={1} max={20} k="window" c={c.memory} set={(p: any) => set({ memory: { ...c.memory, ...p } })} /></div>}
           <p className="text-[11px] text-faint">Same key = shared history across runs. Fixture replays never read or write memory.</p></fieldset>

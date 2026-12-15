@@ -8,7 +8,7 @@ function AuditPanel() {
   return (
     <Panel title="Audit log" pad={false}>
       {!a.data ? <div className="p-4 text-muted">Loading…</div> : !a.data.entries.length ? <div className="p-4 text-muted">No admin actions recorded yet.</div> : (
-        <table className="w-full text-left text-[12.5px]" data-testid="audit"><thead><tr className="border-b border-line font-mono text-[10px] uppercase tracking-[.12em] text-faint"><th className="px-4 py-2">When</th><th>Action</th><th>Status</th></tr></thead><tbody>
+        <table className="w-full text-left text-[12.5px]" data-testid="audit"><thead><tr className="border-b border-line text-[11.5px] text-faint font-medium"><th className="px-4 py-2">When</th><th>Action</th><th>Status</th></tr></thead><tbody>
           {a.data.entries.map((e: any) => <tr key={e.id} className="border-b border-line/60 last:border-0"><td className="px-4 py-1.5 text-muted">{new Date(e.ts).toLocaleString()}</td><td className="mono">{e.method} {e.path}</td><td className="tabular">{e.status}</td></tr>)}</tbody></table>)}
       <div className="border-t border-line px-4 py-2 text-[11.5px] text-faint">Records method, path and status of authenticated admin actions. Request bodies are never stored.</div>
     </Panel>

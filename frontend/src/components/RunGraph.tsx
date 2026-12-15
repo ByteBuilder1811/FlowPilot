@@ -17,7 +17,7 @@ function EnergyEdge(p: EdgeProps) {
         <circle key={d} r="3.2" fill="#b9f3fb" style={{ filter: 'drop-shadow(0 0 4px #22d3ee) drop-shadow(0 0 10px #22d3ee)' }}>
           <animateMotion dur="1.2s" begin={`${d}s`} repeatCount="indefinite" path={path} />
         </circle>))}
-      {p.label && <EdgeLabelRenderer><div className="nodrag nopan pointer-events-none absolute rounded-md border border-line bg-[#0d1019]/95 px-1.5 py-px font-mono text-[9.5px] uppercase tracking-[.12em] text-muted" style={{ transform: `translate(-50%,-50%) translate(${lx}px,${ly}px)` }}>{p.label as string}</div></EdgeLabelRenderer>}
+      {p.label && <EdgeLabelRenderer><div className="nodrag nopan pointer-events-none absolute rounded-md border border-line bg-[#0d1019]/95 px-1.5 py-px text-[11.5px] text-muted font-medium" style={{ transform: `translate(-50%,-50%) translate(${lx}px,${ly}px)` }}>{p.label as string}</div></EdgeLabelRenderer>}
     </>
   )
 }

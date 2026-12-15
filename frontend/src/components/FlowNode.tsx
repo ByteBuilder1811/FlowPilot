@@ -27,10 +27,10 @@ export default function FlowNode({ data, type, selected, id }: NodeProps) {
         <span className="grid size-6 shrink-0 place-items-center rounded-lg" style={{ background: m.color + '26', color: m.color, boxShadow: `inset 0 0 0 1px ${m.color}55` }}><Icon className="size-3.5" /></span>
         <span className="min-w-0 flex-1">
           <span className="block truncate font-display text-[13px] font-semibold leading-tight">{d.label || m.label}</span>
-          <span className="block truncate font-mono text-[9.5px] uppercase tracking-[.12em]" style={{ color: m.color }}>{type as string}</span>
+          <span className="block truncate text-[11.5px] font-medium" style={{ color: m.color }}>{type as string}</span>
         </span>
         {d.__issue && !status && <span title="Has validation issues" className={`size-2 rounded-full ${d.__issue === 'error' ? 'bg-bad shadow-[0_0_8px_var(--color-bad)]' : 'bg-warn shadow-[0_0_8px_var(--color-warn)]'}`} />}
-        {status && <span className="flex items-center gap-1 rounded-full px-1.5 py-px font-mono text-[9.5px] uppercase tracking-wider" style={{ color: statusColor(status), background: 'rgba(0,0,0,.35)', boxShadow: `inset 0 0 0 1px ${statusColor(status)}55` }}>
+        {status && <span className="flex items-center gap-1 rounded-full px-1.5 py-px text-[11.5px] font-medium" style={{ color: statusColor(status), background: 'rgba(0,0,0,.35)', boxShadow: `inset 0 0 0 1px ${statusColor(status)}55` }}>
           <span className={`size-1.5 rounded-full bg-current ${live || wait ? 'signal-dot' : ''}`} />{STATUS_LABEL[status] ?? status}</span>}
       </div>
       <div className="truncate py-2 pl-3 pr-2.5 font-mono text-[11px] text-muted">{summary(type as string, d.config ?? {}) || m.label}</div>
@@ -38,7 +38,7 @@ export default function FlowNode({ data, type, selected, id }: NodeProps) {
       {outs.length > 1 && (
         <div className="border-t border-white/[.06] py-1 pl-3 pr-2.5">
           {outs.map(o => (
-            <div key={o} className="relative flex h-[19px] items-center justify-end font-mono text-[9.5px] uppercase tracking-[.12em] text-faint">
+            <div key={o} className="relative flex h-[19px] items-center justify-end text-[11.5px] text-faint font-medium">
               {o === 'error' ? <span className="text-bad/90">on error</span> : o}
               <Handle type="source" position={Position.Right} id={o} style={{ top: '50%', right: -16 }} />
             </div>

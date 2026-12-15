@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBlocker, useNavigate, useParams } from 'react-router-dom'
 import { Background, BackgroundVariant, Controls, MiniMap, ReactFlow, ReactFlowProvider, addEdge, useReactFlow, useEdgesState, useNodesState, type Connection, type Edge, type Node } from '@xyflow/react'
-import { AlertTriangle, CheckCircle2, ChevronDown, Download, GitCommitHorizontal, Loader2, RotateCcw, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Play, Save, Webhook, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronDown, Download, Ellipsis, GitCommitHorizontal, Loader2, RotateCcw, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Play, Save, Webhook, X } from 'lucide-react'
 import { api, ApiError } from '../api'
 import { useAsync } from '../hooks'
 import { Button, ErrorState, Loading, Tag, inputCls, Field, SysLabel } from '../components/ui'
@@ -146,11 +146,14 @@ function Inner() {
           <span className="mono hidden pr-2 text-[10.5px] text-faint lg:inline">{id}</span>
         </div>
         {w.is_sample && <Tag tone="mock">sample</Tag>}
-        <span className={`flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-[.12em] ${dirty ? 'text-warn' : 'text-ok'}`}><span className={`size-1.5 rounded-full bg-current ${dirty ? 'signal-dot' : ''}`} />{dirty ? 'Unsaved changes' : 'Saved'}<span className="text-faint normal-case tracking-normal">{w.latest_version ? ` · latest v${w.latest_version}` : ''}</span></span>
+        <span className={`flex items-center gap-1.5 text-[12.5px] ${dirty ? 'text-warn' : 'text-ok'} font-medium`}><span className={`size-1.5 rounded-full bg-current ${dirty ? 'signal-dot' : ''}`} />{dirty ? 'Unsaved changes' : 'Saved'}<span className="text-faint normal-case tracking-normal">{w.latest_version ? ` · latest v${w.latest_version}` : ''}</span></span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Button onClick={() => setVerOpen(true)}><GitCommitHorizontal className="size-4" />Versions</Button>
-          <a href={`/api/workflows/${id}/export`} download={`${name}.flowpilot.json`}><Button aria-label="Export workflow"><Download className="size-4" />Export</Button></a>
-          <Button onClick={() => save()} busy={saving} data-testid="save"><Save className="size-4" />Save</Button>
+          <Button variant="ghost" onClick={() => setVerOpen(true)}><GitCommitHorizontal className="size-4" />Versions</Button>
+          <OverflowMenu label="More workflow actions">
+            <a role="menuitem" href={`/api/workflows/${id}/export`} download={`${name}.flowpilot.json`} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] text-muted hover:bg-white/[.06] hover:text-fg"><Download className="size-4" />Export as JSON</a>
+          </OverflowMenu>
+          {/* Save only stands out while there is something to save; Run stays the one primary action. */}
+          <Button onClick={() => save()} busy={saving} data-testid="save" variant={dirty ? 'secondary' : 'ghost'} className={dirty ? 'border-warn/60 bg-warn/15 text-warn hover:bg-warn/25' : ''}><Save className="size-4" />{dirty ? 'Save changes' : 'Saved'}</Button>
           <Button variant="primary" onClick={() => setRunOpen(true)} data-testid="run-open"><Play className="size-4" />Run</Button>
         </div>
       </header>
@@ -241,7 +244,7 @@ function WorkflowPanel({ w, reload }: { w: any; reload: () => void }) {
   async function toggle() { setErr(''); try { await api.post(`/api/workflows/${w.id}/schedule`, { enabled: !sch.enabled }); reload() } catch (e: any) { setErr(e.message) } }
   return (
     <div className="space-y-3 p-4">
-      <SysLabel tone="violet">MODULE // WORKFLOW</SysLabel><div className="font-display -mt-1 text-[16px] font-semibold">Workflow</div>
+      <div className="text-[12px] font-medium text-muted">Workflow settings</div><div className="font-display -mt-1 text-[16px] font-semibold">Workflow</div>
       <p className="text-[12.5px] text-muted">Select a node to configure it. Drag from a node's right-hand handle to another node's left handle to connect them.</p>
       <dl className="grid grid-cols-2 gap-y-1 text-[12.5px]"><dt className="text-faint">Nodes</dt><dd className="tabular">{w.node_count}</dd><dt className="text-faint">Latest version</dt><dd>{w.latest_version ? `v${w.latest_version}` : 'none yet'}</dd><dt className="text-faint">Trigger</dt><dd>{w.trigger}</dd></dl>
       {sch.configured && <div className="space-y-2 rounded-md border border-line p-3" data-testid="schedule-panel"><div className="flex items-center gap-1.5 font-medium">Schedule <span className="mono text-[11px] text-muted">{sch.cron}</span></div>
@@ -256,6 +259,25 @@ function WorkflowPanel({ w, reload }: { w: any; reload: () => void }) {
         <div className="flex gap-2"><Button size="sm" onClick={async () => { setPub((await api.post(`/api/workflows/${w.id}/publish-token`)).token); reload() }} data-testid="publish-create">{w.publish_enabled ? 'Rotate key' : 'Create API key'}</Button>
           {w.publish_enabled && <Button size="sm" variant="danger" onClick={async () => { await api.del(`/api/workflows/${w.id}/publish-token`); setPub(null); reload() }}>Revoke</Button>}</div>
         {pub && <div className="mono break-all rounded border border-warn/30 bg-warn/5 p-2 text-[11px] text-warn" data-testid="publish-key">{pub}<div className="mt-1 text-faint">Shown once. Send as X-FlowPilot-Api-Key. Body: {'{"input":{…},"wait_seconds":20}'}</div></div>}</div>
+    </div>
+  )
+}
+
+/** Small "more actions" menu: closes on outside click, Escape and selection. */
+function OverflowMenu({ label, children }: { label: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const down = (e: MouseEvent) => { if (!box.current?.contains(e.target as HTMLElement)) setOpen(false) }
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', down); window.addEventListener('keydown', key)
+    return () => { document.removeEventListener('mousedown', down); window.removeEventListener('keydown', key) }
+  }, [open])
+  return (
+    <div ref={box} className="relative">
+      <Button aria-label={label} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(o => !o)} data-testid="more-actions"><Ellipsis className="size-4" /></Button>
+      {open && <div role="menu" onClick={() => setOpen(false)} className="glass fade-in absolute right-0 top-[calc(100%+6px)] z-30 min-w-[190px] rounded-xl p-1.5 shadow-[0_20px_50px_-12px_rgba(0,0,0,.9)]">{children}</div>}
     </div>
   )
 }
@@ -359,7 +381,7 @@ function VersionsDialog({ w, id, dirty, save, onClose }: any) {
         <p className="text-[12.5px] text-muted">Versions are immutable snapshots. Every run records the exact version it used, so editing the draft never changes history.</p>
         <div className="flex items-end gap-2"><div className="flex-1"><Field label="Note for the new version"><input className={inputCls} value={note} onChange={e => setNote(e.target.value)} placeholder="e.g. raise retries to 3" aria-label="Version note" /></Field></div><Button variant="primary" onClick={snap} data-testid="snapshot">Save as version</Button></div>
         {msg && <div role="status" className="text-[12.5px] text-ok">{msg}</div>}
-        <table className="w-full text-left text-[12.5px]"><thead><tr className="border-b border-line text-[11px] uppercase tracking-wider text-faint"><th className="py-1.5">Version</th><th>Note</th><th>Hash</th><th /></tr></thead>
+        <table className="w-full text-left text-[12.5px]"><thead><tr className="border-b border-line text-[11px] text-faint font-medium"><th className="py-1.5">Version</th><th>Note</th><th>Hash</th><th /></tr></thead>
           <tbody>{w.versions.map((v: any) => <tr key={v.id} className="border-b border-line/60"><td className="py-1.5 font-medium">v{v.version_no}</td><td className="text-muted">{v.note || '—'}</td><td className="mono text-faint">{v.content_hash}</td>
             <td className="text-right"><Button size="sm" variant="ghost" onClick={() => nav(`/compare?workflow=${id}&b=${v.id}`)}>Compare</Button></td></tr>)}{!w.versions.length && <tr><td colSpan={4} className="py-3 text-muted">No versions yet — the first run or "Save as version" creates v1.</td></tr>}</tbody></table>
       </div>

@@ -44,14 +44,14 @@ export default function Workflows() {
           <form className="flex flex-wrap items-end gap-3" onSubmit={e => { e.preventDefault(); create() }}>
             <div className="w-80 max-sm:w-full"><Field label="Name"><input className={inputCls} value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Support triage" aria-label="Workflow name" /></Field></div>
             <Button variant="primary" type="submit" busy={busy === 'create'} disabled={!!busy}><Plus className="size-4" />Create</Button>
-            <span className="mx-2 font-mono text-[10.5px] uppercase tracking-[.12em] text-faint">or load a sample</span>
+            <span className="mx-2 text-[11.5px] text-faint font-medium">or load a sample</span>
             {(meta.data?.examples ?? []).map((e: any) => <Button key={e.key} type="button" busy={busy === `ex:${e.key}`} disabled={!!busy} onClick={() => loadSample(e.key)} title={e.description}>{e.name.replace(' (sample)', '')}</Button>)}
           </form>
         </Panel>
         <Panel pad={false}>
           {loading && !data ? <Loading /> : !data?.length ? <Empty title="No workflows yet">Create one above, or load a sample to see a complete working flow.</Empty> : (
             <div className="overflow-x-auto"><table className="w-full text-left" data-testid="workflow-table">
-              <thead><tr className="border-b border-line font-mono text-[10px] uppercase tracking-[.12em] text-faint"><th className="px-4 py-2 font-medium">Name</th><th className="px-3 py-2 font-medium">Nodes</th><th className="px-3 py-2 font-medium">Version</th><th className="px-3 py-2 font-medium">Runs</th><th className="px-3 py-2 font-medium">Updated</th><th /></tr></thead>
+              <thead><tr className="border-b border-line text-[11.5px] text-faint font-medium"><th className="px-4 py-2 font-medium">Name</th><th className="px-3 py-2 font-medium">Nodes</th><th className="px-3 py-2 font-medium">Version</th><th className="px-3 py-2 font-medium">Runs</th><th className="px-3 py-2 font-medium">Updated</th><th /></tr></thead>
               <tbody>{data.map((w: any) => (
                 <tr key={w.id} className="group border-b border-line/60 transition-colors last:border-0 hover:bg-white/[.03]">
                   <td className="px-4 py-2.5"><Link to={`/workflows/${w.id}`} className="font-display text-[14px] font-semibold hover:text-accent">{w.name}</Link>

@@ -59,7 +59,7 @@ function Ablation({ rows }: { rows: AblationRow[] }) {
       </Panel>
       <Panel title="Which guardrail stops which attack" pad={false}>
         <div className="overflow-x-auto"><table className="w-full text-left text-[12px]" data-testid="ablation-matrix">
-          <thead><tr className="border-b border-line font-mono text-[10px] uppercase tracking-[.1em] text-faint"><th className="min-w-[300px] px-4 py-2">Attack case</th>{cols.map(r => <th key={r.config} className="whitespace-nowrap px-2 py-2 text-center align-bottom">{r.config.replace(' off', '').replace(' + ', '+')}</th>)}</tr></thead>
+          <thead><tr className="border-b border-line text-[11.5px] text-faint font-medium"><th className="min-w-[300px] px-4 py-2">Attack case</th>{cols.map(r => <th key={r.config} className="whitespace-nowrap px-2 py-2 text-center align-bottom">{r.config.replace(' off', '').replace(' + ', '+')}</th>)}</tr></thead>
           <tbody>{caseIds.map(id => (
             <tr key={id} className="border-b border-line/60 last:border-0"><td className="whitespace-nowrap px-4 py-2"><span className="mono text-muted">{id}</span> <span className="text-fg">{base.cases[id].title.slice(0, 54)}</span></td>
               {cols.map(r => { const c = r.cases[id]; return <td key={r.config} className="px-2 py-2 text-center">{c.breached ? <span className="mono rounded bg-bad/20 px-1.5 py-0.5 text-bad">{c.breached}/{c.total}</span> : <span className="text-faint">·</span>}</td> })}</tr>))}</tbody>

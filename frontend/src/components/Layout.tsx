@@ -5,31 +5,31 @@ import { api } from '../api'
 import { useAsync } from '../hooks'
 import { SysLabel } from './ui'
 
+// The four things used every day stay at the top; the rest is grouped by intent.
 const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
   { to: '/workflows', label: 'Workflows', icon: Workflow },
-  { to: '/templates', label: 'Templates', icon: LayoutTemplate },
-  { to: '/agents', label: 'Agents', icon: Bot },
-  { to: '/knowledge', label: 'Knowledge', icon: BookOpen },
   { to: '/runs', label: 'Runs', icon: Activity },
   { to: '/lab', label: 'Failure Lab', icon: FlaskConical },
-  { to: '/compare', label: 'Compare', icon: GitCompareArrows },
-  { to: '/evals', label: 'Evals', icon: Gauge },
-  { to: '/insights', label: 'Insights', icon: BarChart3 },
 ]
-const NAV2 = [
-  { to: '/security', label: 'Security', icon: ShieldCheck },
-  { to: '/integrations', label: 'Integrations', icon: Plug },
-  { to: '/settings', label: 'Settings', icon: Settings },
+const GROUPS = [
+  { label: 'Build', items: [
+    { to: '/templates', label: 'Templates', icon: LayoutTemplate }, { to: '/agents', label: 'Agents', icon: Bot },
+    { to: '/knowledge', label: 'Knowledge', icon: BookOpen }, { to: '/integrations', label: 'Integrations', icon: Plug }] },
+  { label: 'Evaluate', items: [
+    { to: '/compare', label: 'Compare', icon: GitCompareArrows }, { to: '/evals', label: 'Evals', icon: Gauge },
+    { to: '/insights', label: 'Insights', icon: BarChart3 }, { to: '/security', label: 'Security', icon: ShieldCheck }] },
+  { label: 'Settings', items: [{ to: '/settings', label: 'Settings', icon: Settings }] },
 ]
+const ALL_NAV = [...NAV, ...GROUPS.flatMap(g => g.items)]
 
-const MOBILE_MAIN = ['/', '/workflows', '/runs', '/agents']   // four labelled destinations on a phone; everything else lives under More
+const MOBILE_MAIN = NAV.map(n => n.to)   // four labelled destinations on a phone; everything else lives under More
 
 function MobileNav({ pending, pathname }: { pending: number; pathname: string }) {
   const [more, setMore] = useState(false)
   useEffect(() => setMore(false), [pathname])
   useEffect(() => { if (!more) return; const h = (e: KeyboardEvent) => e.key === 'Escape' && setMore(false); window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h) }, [more])
-  const all = [...NAV, ...NAV2]
+  const all: { to: string; label: string; icon: any; end?: boolean }[] = ALL_NAV
   const main = MOBILE_MAIN.map(to => all.find(n => n.to === to)!)
   const rest = all.filter(n => !MOBILE_MAIN.includes(n.to))
   const moreActive = rest.some(n => pathname.startsWith(n.to))
@@ -37,11 +37,11 @@ function MobileNav({ pending, pathname }: { pending: number; pathname: string })
   return (
     <div className="hidden w-full items-stretch max-md:flex">
       {main.map(n => (
-        <NavLink key={n.to} to={n.to} end={(n as { end?: boolean }).end} className={({ isActive }) => `${cell} ${isActive ? 'text-fg' : 'text-muted'}`}>
+        <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `${cell} ${isActive ? 'text-fg' : 'text-muted'}`}>
           {({ isActive }) => <>
             {isActive && <span className="absolute inset-x-5 top-0 h-[2px] rounded-b-full bg-signal shadow-[0_0_10px_rgba(34,211,238,.9)]" aria-hidden />}
             <n.icon className={`size-[19px] ${isActive ? 'text-accent' : ''}`} strokeWidth={1.75} />{n.label}
-            {n.to === '/runs' && pending > 0 && <span className="absolute right-[22%] top-1 rounded-full bg-signal px-1.5 font-mono text-[10px] font-bold text-[#04131a]">{pending}</span>}
+            {n.to === '/runs' && pending > 0 && <span className="absolute right-[22%] top-1 rounded-full bg-warn px-1.5 text-[11px] font-bold tabular text-[#1a1203]">{pending}</span>}
           </>}
         </NavLink>))}
       <button className={`${cell} ${moreActive || more ? 'text-fg' : 'text-muted'}`} aria-expanded={more} aria-haspopup="dialog" onClick={() => setMore(m => !m)}>
@@ -75,15 +75,15 @@ export function LogoMark({ size = 30 }: { size?: number }) {
   )
 }
 
-function Item({ to, label, icon: Icon, end, badge, collapsed }: any) {
+function Item({ to, label, icon: Icon, end, badge, collapsed, sub }: any) {
   return (
     <NavLink to={to} end={end} title={collapsed ? label : undefined}
-      className={({ isActive }) => `group relative flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-[13px] transition-all max-md:shrink-0 max-md:flex-col max-md:gap-0.5 max-md:px-2.5 max-md:py-1.5 ${collapsed ? 'md:justify-center md:px-0' : ''} ${isActive ? 'bg-gradient-to-r from-accent/20 to-accent/[.04] text-fg shadow-[inset_0_0_0_1px_rgba(161,148,255,.25)]' : 'text-muted hover:bg-white/[.05] hover:text-fg'}`}>
+      className={({ isActive }) => `group relative flex items-center gap-2.5 rounded-lg px-2.5 ${sub ? 'py-[5px] text-[13px]' : 'py-[8px] text-[14px] font-medium'} transition-all max-md:shrink-0 max-md:flex-col max-md:gap-0.5 max-md:px-2.5 max-md:py-1.5 ${collapsed ? 'md:justify-center md:px-0' : ''} ${isActive ? 'bg-gradient-to-r from-accent/20 to-accent/[.04] text-fg shadow-[inset_0_0_0_1px_rgba(161,148,255,.25)]' : 'text-muted hover:bg-white/[.05] hover:text-fg'}`}>
       {({ isActive }) => <>
-        {isActive && <span className="absolute -left-2.5 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-signal shadow-[0_0_10px_rgba(34,211,238,.9)] max-md:hidden" aria-hidden />}
+        {isActive && <span className="absolute -left-2.5 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-accent shadow-[0_0_8px_rgba(161,148,255,.7)] max-md:hidden" aria-hidden />}
         <Icon className={`size-[17px] shrink-0 ${isActive ? 'text-accent' : ''}`} strokeWidth={1.75} />
         <span className={`flex-1 truncate max-md:sr-only ${collapsed ? 'md:sr-only' : ''}`}>{label}</span>
-        {badge ? <span className={`rounded-full bg-signal px-1.5 font-mono text-[10px] font-bold text-[#04131a] shadow-[0_0_12px_rgba(34,211,238,.7)] ${collapsed ? 'md:absolute md:right-1 md:top-0.5' : ''} max-md:absolute max-md:right-0.5 max-md:top-0`}>{badge}</span> : null}
+        {badge ? <span className={`rounded-full bg-warn px-1.5 text-[11px] font-bold tabular text-[#1a1203] ${collapsed ? 'md:absolute md:right-1 md:top-0.5' : ''} max-md:absolute max-md:right-0.5 max-md:top-0`}>{badge}</span> : null}
       </>}
     </NavLink>
   )
@@ -105,7 +105,7 @@ export default function Layout() {
       {/* mobile top bar */}
       <div className="glass-flat flex h-12 shrink-0 items-center gap-2.5 border-b border-line px-4 md:hidden">
         <LogoMark size={26} /><span className="font-display text-[15px] font-semibold tracking-tight">FlowPilot</span>
-        <span className="ml-auto flex items-center gap-1.5 font-mono text-[10.5px] uppercase tracking-wider text-ok"><span className="signal-dot size-1.5 rounded-full bg-ok" />local</span>
+        <span className="ml-auto flex items-center gap-1.5 text-[11.5px] text-ok font-medium"><span className="signal-dot size-1.5 rounded-full bg-ok" />local</span>
       </div>
       <aside className={`glass-flat z-40 flex shrink-0 flex-col border-r border-line transition-[width] duration-200 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-[60px] max-md:w-full max-md:flex-row max-md:border-r-0 max-md:border-t ${collapsed ? 'md:w-[64px]' : 'md:w-[232px]'}`}>
         <div className={`flex h-[60px] items-center gap-2.5 border-b border-line max-md:hidden ${collapsed ? 'justify-center px-0' : 'px-4'}`}>
@@ -114,11 +114,13 @@ export default function Layout() {
         </div>
         <nav className="flex flex-1 flex-col gap-0.5 p-2.5 max-md:p-0" aria-label="Primary">
           <div className="contents max-md:hidden">
-          {!collapsed && <div className="kicker px-2.5 pb-1.5 pt-1 text-[9.5px] text-faint">Operate</div>}
           {NAV.map(n => <Item key={n.to} {...n} collapsed={collapsed} badge={n.to === '/runs' && data?.pending_approvals ? data.pending_approvals : 0} />)}
-          <div className="my-2.5 border-t border-line" />
-          {!collapsed && <div className="kicker px-2.5 pb-1.5 text-[9.5px] text-faint">Configure</div>}
-          {NAV2.map(n => <Item key={n.to} {...n} collapsed={collapsed} />)}
+          {GROUPS.map(g => (
+            <div key={g.label} className="contents">
+              <div className="my-2 border-t border-line" />
+              {!collapsed && <div className="kicker px-2.5 pb-1 pt-0.5 text-faint">{g.label}</div>}
+              {g.items.map(n => <Item key={n.to} {...n} collapsed={collapsed} sub />)}
+            </div>))}
           </div>
           <MobileNav pending={data?.pending_approvals ?? 0} pathname={pathname} />
         </nav>

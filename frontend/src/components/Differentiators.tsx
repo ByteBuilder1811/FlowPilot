@@ -60,7 +60,7 @@ export function BreakFinder({ workflowId }: { workflowId: string }) {
       <div className="mt-3"><Button busy={busy} onClick={go} data-testid="matrix-go"><Radar className="size-4" />Run version matrix</Button>{err && <span role="alert" className="ml-3 text-bad">{err}</span>}</div>
       {res && (
         <div className="mt-4 overflow-x-auto" data-testid="matrix">
-          <table className="w-full text-left text-[12.5px]"><thead><tr className="border-b border-line font-mono text-[10px] uppercase tracking-[.12em] text-faint"><th className="py-2 pr-3">Case</th>{res.versions.map((v: any) => <th key={v.id} className="px-2">v{v.version_no}</th>)}<th className="px-2">Verdict</th></tr></thead>
+          <table className="w-full text-left text-[12.5px]"><thead><tr className="border-b border-line text-[11.5px] text-faint font-medium"><th className="py-2 pr-3">Case</th>{res.versions.map((v: any) => <th key={v.id} className="px-2">v{v.version_no}</th>)}<th className="px-2">Verdict</th></tr></thead>
             <tbody>{res.cases.map((c: any) => (
               <tr key={c.case_id} className="border-b border-line/60 align-top"><td className="py-2 pr-3 font-medium">{c.name}</td>
                 {res.versions.map((v: any) => <td key={v.id} className="px-2 py-2"><Link to={`/runs/${c.cells[v.id].run_id}`}><StatusBadge status={c.cells[v.id].status} /></Link></td>)}

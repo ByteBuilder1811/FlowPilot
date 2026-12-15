@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { E, N, makeWorkflow } from './helpers'
+import { E, N, apiCtx, makeWorkflow } from './helpers'
 
 const simple = (name: string) => makeWorkflow(name, [N('start', 'start', 'Start', { trigger: 'manual', input_schema: { type: 'object', required: ['name'], properties: { name: { type: 'string', description: 'Who to greet' }, times: { type: 'integer' }, loud: { type: 'boolean' } } } }), N('end', 'end', 'End', { output: 'done' }, 300, 0)], [E('start', 'end')])
 
@@ -123,8 +123,8 @@ test('phone: four labelled destinations plus More', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.goto('/')
   const nav = page.getByRole('navigation', { name: 'Primary' })
-  for (const l of ['Overview', 'Workflows', 'Runs', 'Agents', 'More']) await expect(nav.getByText(l, { exact: true }).locator('visible=true')).toHaveCount(1)
-  await expect(nav.getByText('Insights', { exact: true }).locator('visible=true')).toHaveCount(0)   // the old icon-only strip is gone
+  for (const l of ['Overview', 'Workflows', 'Runs', 'Failure Lab', 'More']) await expect(nav.getByText(l, { exact: true }).locator('visible=true')).toHaveCount(1)
+  await expect(nav.getByText('Insights', { exact: true }).locator('visible=true')).toHaveCount(0)   // secondary pages live under More, not in a scrolling icon strip
   await nav.getByRole('button', { name: 'More' }).click()
   const more = page.getByRole('dialog', { name: 'More destinations' })
   await expect(more.getByText('Security')).toBeVisible()
@@ -138,4 +138,40 @@ test('Security shows the test date and an honest headline beside the metrics', a
   await expect(page.getByTestId('provenance')).toContainText('Scripted compromised model')
   await expect(page.getByTestId('provenance')).toContainText(/tested \d{4}-\d{2}-\d{2}/)
   await expect(page.getByTestId('security')).toContainText('0 observed breaches in this test set')
+})
+
+test('Studio toolbar: Run is primary, Save stands out only with unsaved changes, Export lives in the overflow menu', async ({ page }) => {
+  const wid = await makeWorkflow('Toolbar', [N('start', 'start', 'Start', { trigger: 'manual' }), N('end', 'end', 'End', { output: 'x' }, 300, 0)], [E('start', 'end')])
+  await page.goto(`/workflows/${wid}`)
+  const save = page.getByTestId('save')
+  await expect(save).toContainText('Saved')                                   // clean: quiet
+  await expect(page.getByRole('button', { name: 'Export workflow' })).toHaveCount(0)
+  await page.getByTestId('palette-transform').click()
+  await expect(save).toContainText('Save changes')                            // dirty: amber attention
+  await page.getByTestId('more-actions').click()
+  await expect(page.getByRole('menuitem', { name: 'Export as JSON' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('menuitem', { name: 'Export as JSON' })).toHaveCount(0)
+  await save.click()
+  await expect(save).toContainText('Saved')
+})
+
+test('sidebar: four daily destinations first, the rest grouped by intent', async ({ page }) => {
+  await page.goto('/')
+  const nav = page.getByRole('navigation', { name: 'Primary' })
+  const links = await nav.getByRole('link').allInnerTexts()
+  expect(links.slice(0, 4).map(t => t.trim())).toEqual(['Overview', 'Workflows', 'Runs', 'Failure Lab'])
+  for (const g of ['Build', 'Evaluate', 'Settings']) await expect(nav.getByText(g, { exact: true }).first()).toBeVisible()
+})
+
+test('Needs your decision sits above the telemetry and is amber, with a specific action label', async ({ page }) => {
+  const c = await apiCtx()
+  const wid = await makeWorkflow('Needs approval', [N('start', 'start', 'Start', { trigger: 'manual' }), N('m', 'tool', 'Charge', { tool: 'mock.charge_card', args: { amount: 5, customer: 'dash' } }), N('end', 'end', 'End', { output: 'ok' }, 600, 0)], [E('start', 'm'), E('m', 'end')])
+  await c.post(`/api/workflows/${wid}/run`, { data: { input: {} } })
+  await page.goto('/')
+  const needs = page.getByTestId('needs-decision')
+  await expect(needs).toBeVisible({ timeout: 20000 })
+  await expect(needs.getByRole('link', { name: /Review approval/ }).first()).toBeVisible()
+  const [needsY, statY] = await Promise.all([needs.boundingBox(), page.getByText('Live runs', { exact: true }).boundingBox()])
+  expect(needsY!.y).toBeLessThan(statY!.y)                                    // above the KPI row
 })

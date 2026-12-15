@@ -65,7 +65,7 @@ function Detail({ id, onChanged }: { id: string; onChanged: () => void }) {
       </Panel>}
 
       <Panel title="History" pad={false}>
-        {d.runs.length ? <table className="w-full text-left text-[12.5px]"><thead><tr className="border-b border-line font-mono text-[10px] uppercase tracking-[.12em] text-faint"><th className="px-4 py-2">Version</th><th>Scorers</th><th>Passed</th><th>Failed</th><th>Blocked/err</th></tr></thead><tbody>
+        {d.runs.length ? <table className="w-full text-left text-[12.5px]"><thead><tr className="border-b border-line text-[11.5px] text-faint font-medium"><th className="px-4 py-2">Version</th><th>Scorers</th><th>Passed</th><th>Failed</th><th>Blocked/err</th></tr></thead><tbody>
           {d.runs.map((r: any) => <tr key={r.id} className="border-b border-line/60 last:border-0"><td className="px-4 py-2">v{r.version_no}</td><td className="text-muted">{r.scorers.join(', ')}</td><td className="tabular text-ok">{r.summary.passed}/{r.summary.rows}</td><td className="tabular text-bad">{r.summary.failed}</td><td className="tabular text-warn">{r.summary.blocked + r.summary.errored}</td></tr>)}</tbody></table> : <Empty title="No eval runs yet">Run the dataset against a version to see results here.</Empty>}
       </Panel>
     </div>

@@ -9,8 +9,8 @@
   --color-line: #1d2232;
   --color-line-strong: #2b3147;
   --color-fg: #eceef6;
-  --color-muted: #a3aac1;
-  --color-faint: #7d849c;
+  --color-muted: #b6bdd2;
+  --color-faint: #9aa2ba;
   --color-accent: #a194ff;
   --color-accent-strong: #6d5cf5;
   --color-signal: #22d3ee;
@@ -73,7 +73,8 @@ input[type="checkbox"] { accent-color: var(--color-accent-strong); width: 14px; 
 .text-signal { background: var(--signal-grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .bg-signal { background: var(--signal-grad); }
 .hatch { background-image: repeating-linear-gradient(135deg, rgba(161,148,255,.07) 0 6px, transparent 6px 12px); }
-.kicker { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; }
+/* Labels use the UI font; mono is reserved for ids, timestamps, code and counters. */
+.kicker { font-size: 12px; font-weight: 600; letter-spacing: .01em; color: var(--color-muted); }
 
 
 /* ── HUD chrome: corner brackets ── */
@@ -123,7 +124,7 @@ input[type="checkbox"] { accent-color: var(--color-accent-strong); width: 14px; 
 .flash-in { animation: flash-in 1.2s ease-out both; }
 @keyframes flash-in { 0% { background: rgba(34,211,238,.14) } 100% { background: transparent } }
 .lift { transition: transform .35s var(--ease-spring), box-shadow .35s var(--ease-spring), border-color .25s; }
-.lift:hover { transform: translateY(-2px); box-shadow: 0 18px 40px -22px rgba(109,92,245,.75), inset 0 1px 0 rgba(255,255,255,.06); }
+.lift:hover { transform: translateY(-1px); box-shadow: 0 14px 30px -20px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06); border-color: var(--color-line-strong); }
 .boot-scan { position: fixed; left: 0; right: 0; top: 0; height: 2px; z-index: 60; pointer-events: none; background: linear-gradient(90deg, transparent, #22d3ee, #a194ff, transparent); box-shadow: 0 0 18px #22d3ee; animation: boot-scan 1.1s cubic-bezier(.6,.05,.3,1) forwards; }
 @keyframes boot-scan { 0% { transform: translateY(0); opacity: 1 } 85% { opacity: .8 } 100% { transform: translateY(100vh); opacity: 0 } }
 
@@ -135,7 +136,9 @@ input[type="checkbox"] { accent-color: var(--color-accent-strong); width: 14px; 
 .btn-primary:hover:not(:disabled) { filter: brightness(1.12); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 0 0 1px rgba(161,148,255,.8), 0 10px 28px -8px rgba(109,92,245,1); }
 
 /* ── status glow ── */
-.badge-glow { box-shadow: 0 0 16px -6px currentColor, inset 0 1px 0 rgba(255,255,255,.05); }
+.badge-glow { box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+/* Glow is reserved for things that are live right now. */
+.badge-live { box-shadow: 0 0 14px -4px currentColor, inset 0 1px 0 rgba(255,255,255,.05); }
 .signal-dot { position: relative; }
 .signal-dot::after { content: ''; position: absolute; inset: -3px; border-radius: 999px; border: 1.5px solid currentColor; opacity: 0; animation: ring 1.8s ease-out infinite; }
 @keyframes ring { 0% { transform: scale(.4); opacity: .9 } 100% { transform: scale(1.8); opacity: 0 } }
@@ -143,7 +146,7 @@ input[type="checkbox"] { accent-color: var(--color-accent-strong); width: 14px; 
 .pulse { animation: pulse-dot 1.4s ease-in-out infinite; }
 
 /* ── animated logo mark ── */
-.logo-mark { position: relative; border-radius: 10px; padding: 1.5px; background: conic-gradient(from var(--fp-a), #a194ff, #22d3ee, #6d5cf5, #f0abfc, #a194ff); animation: fp-spin 6s linear infinite; box-shadow: 0 0 22px -6px rgba(124,108,255,.9); }
+.logo-mark { position: relative; border-radius: 10px; padding: 1.5px; background: conic-gradient(from var(--fp-a), #a194ff, #22d3ee, #6d5cf5, #f0abfc, #a194ff); animation: fp-spin 6s linear infinite; box-shadow: 0 0 14px -8px rgba(124,108,255,.7); }
 .logo-mark > div { border-radius: 8.5px; background: radial-gradient(circle at 30% 20%, #1b1f33, #090b12 70%); }
 @keyframes fp-spin { to { --fp-a: 360deg } }
 
@@ -182,7 +185,7 @@ input[type="checkbox"] { accent-color: var(--color-accent-strong); width: 14px; 
 /* flow nodes */
 .fp-node { transition: box-shadow .2s, border-color .2s, opacity .2s, transform .2s; }
 .fp-node-live { box-shadow: 0 0 0 1px rgba(34,211,238,.7), 0 0 28px -4px rgba(34,211,238,.55); animation: fp-breathe 1.8s ease-in-out infinite; }
-.fp-node-wait { box-shadow: 0 0 0 1px rgba(161,148,255,.8), 0 0 28px -4px rgba(161,148,255,.6); animation: fp-breathe 1.8s ease-in-out infinite; }
+.fp-node-wait { box-shadow: 0 0 0 1px rgba(251,191,36,.8), 0 0 24px -6px rgba(251,191,36,.5); animation: fp-breathe 1.8s ease-in-out infinite; }
 .fp-node-ok { box-shadow: 0 0 0 1px rgba(52,211,153,.45), 0 12px 30px -16px rgba(52,211,153,.6); }
 .fp-node-bad { box-shadow: 0 0 0 1px rgba(248,113,113,.7), 0 0 26px -6px rgba(248,113,113,.6); }
 .fp-node-sel { box-shadow: 0 0 0 1.5px var(--color-accent), 0 0 26px -6px rgba(161,148,255,.75); }

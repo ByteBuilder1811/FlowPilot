@@ -6,7 +6,7 @@ export default function RunTable({ runs, compact = false }: { runs: any[]; compa
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left">
-        <thead><tr className="border-b border-line font-mono text-[10px] uppercase tracking-[.12em] text-faint">
+        <thead><tr className="border-b border-line text-[11.5px] text-faint font-medium">
           <th className="py-2.5 pl-5 pr-4 font-medium">Run</th><th className="px-3 py-2.5 font-medium">Workflow</th><th className="px-3 py-2.5 font-medium">Status</th>
           {!compact && <th className="px-3 py-2.5 font-medium">Mode</th>}
           <th className="px-3 py-2.5 text-right font-medium">Duration</th><th className="px-4 py-2.5 text-right font-medium">Started</th>

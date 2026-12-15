@@ -57,7 +57,7 @@ export default function Compare() {
             {[['regression', 'Regressions', 'text-bad'], ['improvement', 'Improvements', 'text-ok'], ['unchanged_pass', 'Still passing', ''], ['unchanged_fail', 'Still failing', 'text-warn'], ['inconclusive', 'Inconclusive', 'text-warn']].map(([k, l, t]) => (
               <div key={k} className="glass hud relative overflow-hidden rounded-xl px-4 py-3">
                 <span className="absolute inset-x-0 top-0 h-[2px]" style={{ background: s[k] ? CHG[k].c : 'transparent', boxShadow: s[k] ? `0 0 14px ${CHG[k].c}` : undefined }} aria-hidden />
-                <div className="font-mono text-[10px] uppercase tracking-[.14em] text-faint">{l}</div><div className={`font-display mt-1.5 text-[30px] font-semibold leading-none ${s[k] ? t : 'text-muted'}`}><AnimatedNumber value={s[k]} /></div></div>))}
+                <div className="text-[11.5px] text-faint font-medium">{l}</div><div className={`font-display mt-1.5 text-[30px] font-semibold leading-none ${s[k] ? t : 'text-muted'}`}><AnimatedNumber value={s[k]} /></div></div>))}
           </div>
           <div className="flex flex-wrap items-center gap-3 text-[12.5px] text-muted"><span>Sample size: <b className="text-fg">{s.sample_size} case{s.sample_size === 1 ? '' : 's'}</b> — no aggregate score is shown; inspect each case.</span>
             <span className={s.new_safety_violations ? 'text-bad' : ''}>New safety violations (side effects without approval): <b>{s.new_safety_violations}</b></span>
@@ -72,7 +72,7 @@ export default function Compare() {
               <div key={c.case_id} className="relative border-b border-line/60 last:border-0" data-testid="compare-case">
                 <span className="absolute inset-y-2 left-0 w-[3px] rounded-r-full" style={{ background: CHG[c.change].c, boxShadow: `0 0 10px ${CHG[c.change].c}` }} aria-hidden />
                 <button className="flex w-full flex-wrap items-center gap-3 py-3 pl-5 pr-4 text-left transition-colors hover:bg-white/[.03]" onClick={() => setOpen(open === c.case_id ? null : c.case_id)}>
-                  <span className={`badge-glow inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider ${CHG[c.change].tone}`}>{c.change === 'regression' ? <TrendingDown className="size-3" /> : c.change === 'improvement' ? <TrendingUp className="size-3" /> : null}{CHG[c.change].label}</span>
+                  <span className={`badge-glow inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] font-semibold ${CHG[c.change].tone}`}>{c.change === 'regression' ? <TrendingDown className="size-3" /> : c.change === 'improvement' ? <TrendingUp className="size-3" /> : null}{CHG[c.change].label}</span>
                   <span className="min-w-0 flex-1 truncate font-medium">{c.name}</span>
                   <span className="flex items-center gap-2"><StatusBadge status={c.a.status} /><ArrowRight className="size-3.5 text-faint" /><StatusBadge status={c.b.status} /></span>
                 </button>
@@ -84,7 +84,7 @@ export default function Compare() {
                         {c[side].metrics.error && <div className="mt-2 text-[12px] text-bad">{c[side].metrics.error.code}: {c[side].metrics.error.message}</div>}
                       </div>))}
                     <div className="grid grid-cols-5 gap-2 md:col-span-2">{(['duration_ms', 'steps', 'tool_calls', 'llm_calls', 'retries'] as const).map(k => (
-                      <div key={k} className="rounded-lg border border-line bg-white/[.02] p-2 font-mono text-[11.5px]"><div className="text-[9.5px] uppercase tracking-[.12em] text-faint">{k.replace('_', ' ')}</div><div className="tabular">{k === 'duration_ms' ? fmtDur(c.a.metrics[k]) : c.a.metrics[k]} → {k === 'duration_ms' ? fmtDur(c.b.metrics[k]) : c.b.metrics[k]}</div><div className="tabular text-muted">Δ {dl(c.delta[k], k === 'duration_ms' ? ' ms' : '')}</div></div>))}</div>
+                      <div key={k} className="rounded-lg border border-line bg-white/[.02] p-2 font-mono text-[11.5px]"><div className="text-[11.5px] text-faint font-medium">{k.replace('_', ' ')}</div><div className="tabular">{k === 'duration_ms' ? fmtDur(c.a.metrics[k]) : c.a.metrics[k]} → {k === 'duration_ms' ? fmtDur(c.b.metrics[k]) : c.b.metrics[k]}</div><div className="tabular text-muted">Δ {dl(c.delta[k], k === 'duration_ms' ? ' ms' : '')}</div></div>))}</div>
                     <div className="md:col-span-2"><div className="kicker mb-1.5 text-[9.5px] text-faint">Output</div><div className="grid gap-3 md:grid-cols-2"><Json value={c.a.metrics.output} max={120} /><Json value={c.b.metrics.output} max={120} /></div></div>
                   </div>)}
               </div>))}

@@ -6,7 +6,7 @@ const STATUS: Record<string, { c: string; label: string; pulse?: boolean }> = {
   queued: { c: 'text-muted bg-muted/10 border-muted/25', label: 'Queued' },
   running: { c: 'text-signal bg-signal/10 border-signal/35', label: 'Running', pulse: true },
   retrying: { c: 'text-warn bg-warn/10 border-warn/35', label: 'Retrying', pulse: true },
-  waiting_for_approval: { c: 'text-accent bg-accent/10 border-accent/40', label: 'Needs approval', pulse: true },
+  waiting_for_approval: { c: 'text-warn bg-warn/10 border-warn/40', label: 'Needs approval', pulse: true },
   waiting_for_child: { c: 'text-accent bg-accent/10 border-accent/40', label: 'Waiting on children', pulse: true },
   succeeded: { c: 'text-ok bg-ok/10 border-ok/35', label: 'Succeeded' },
   failed: { c: 'text-bad bg-bad/10 border-bad/40', label: 'Failed' },
@@ -14,10 +14,10 @@ const STATUS: Record<string, { c: string; label: string; pulse?: boolean }> = {
   timed_out: { c: 'text-warn bg-warn/10 border-warn/35', label: 'Timed out' },
   passed: { c: 'text-ok bg-ok/10 border-ok/35', label: 'Passed' },
   inconclusive: { c: 'text-warn bg-warn/10 border-warn/35', label: 'Inconclusive' },
-  pending: { c: 'text-accent bg-accent/10 border-accent/40', label: 'Pending', pulse: true },
+  pending: { c: 'text-warn bg-warn/10 border-warn/40', label: 'Pending', pulse: true },
   approved: { c: 'text-ok bg-ok/10 border-ok/35', label: 'Approved' },
   rejected: { c: 'text-bad bg-bad/10 border-bad/40', label: 'Rejected' },
-  waiting: { c: 'text-accent bg-accent/10 border-accent/40', label: 'Waiting', pulse: true },
+  waiting: { c: 'text-warn bg-warn/10 border-warn/40', label: 'Waiting', pulse: true },
 }
 
 /** CSS colour for a run/step status — used by rails, graph nodes and glyphs. */
@@ -27,13 +27,13 @@ export const statusColor = (s?: string | null) =>
       : ['failed', 'rejected'].includes(s) ? 'var(--color-bad)'
         : ['running'].includes(s) ? 'var(--color-signal)'
           : ['retrying', 'timed_out', 'inconclusive'].includes(s) ? 'var(--color-warn)'
-            : ['waiting_for_approval', 'waiting_for_child', 'pending', 'waiting'].includes(s) ? 'var(--color-accent)'
+            : ['waiting_for_approval', 'waiting_for_child', 'pending', 'waiting'].includes(s) ? 'var(--color-warn)'
               : 'var(--color-faint)'
 
 export function StatusBadge({ status, className = '', size = 'sm' }: { status: string; className?: string; size?: 'sm' | 'lg' }) {
   const s = STATUS[status] ?? { c: 'text-muted bg-muted/10 border-muted/25', label: status }
   return (
-    <span data-testid="status-badge" data-status={status} className={`badge-glow inline-flex items-center gap-1.5 rounded-full border font-medium whitespace-nowrap ${size === 'lg' ? 'px-2.5 py-1 text-[12px]' : 'px-2 py-[3px] text-[11px]'} ${s.c} ${className}`}>
+    <span data-testid="status-badge" data-status={status} className={`${status === 'running' ? 'badge-live' : 'badge-glow'} inline-flex items-center gap-1.5 rounded-full border font-medium whitespace-nowrap ${size === 'lg' ? 'px-2.5 py-1 text-[12px]' : 'px-2 py-[3px] text-[11px]'} ${s.c} ${className}`}>
       <span className={`size-1.5 rounded-full bg-current ${s.pulse ? 'signal-dot' : ''}`} />{s.label}
     </span>
   )
@@ -41,7 +41,7 @@ export function StatusBadge({ status, className = '', size = 'sm' }: { status: s
 
 export function Tag({ children, tone = 'neutral' }: { children: ReactNode; tone?: 'neutral' | 'mock' | 'warn' | 'accent' | 'ok' | 'bad' }) {
   const t = { neutral: 'border-line-strong text-muted bg-white/[.03]', mock: 'border-warn/40 text-warn bg-warn/10', warn: 'border-warn/40 text-warn bg-warn/10', accent: 'border-accent/40 text-accent bg-accent/10', ok: 'border-ok/40 text-ok bg-ok/10', bad: 'border-bad/40 text-bad bg-bad/10' }[tone]
-  return <span className={`inline-flex items-center rounded-md border px-1.5 py-px font-mono text-[10px] font-semibold uppercase tracking-[.08em] ${t}`}>{children}</span>
+  return <span className={`inline-flex items-center rounded-md border px-1.5 py-px text-[11.5px] font-semibold ${t}`}>{children}</span>
 }
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'secondary' | 'ghost' | 'danger'; size?: 'sm' | 'md'; busy?: boolean }
@@ -87,7 +87,7 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
 export function Panel({ title, actions, children, className = '', pad = true, hero = false, hud = 'signal' }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string; pad?: boolean; hero?: boolean; hud?: 'signal' | 'violet' | 'warn' | 'bad' | false }) {
   return (
     <section className={`glass rounded-xl ${hero ? 'hairline' : ''} ${hud ? `hud ${hud !== 'signal' ? `hud-${hud}` : ''}` : ''} ${className}`}>
-      {title && <header className="flex items-center justify-between gap-3 border-b border-line/80 px-4 py-2.5"><h2 className="flex items-center gap-2 font-mono text-[10.5px] font-semibold uppercase tracking-[.14em] text-muted"><span className="h-3 w-[3px] shrink-0 rounded-full bg-signal" aria-hidden />{title}</h2>{actions}</header>}
+      {title && <header className="flex items-center justify-between gap-3 border-b border-line/80 px-4 py-2.5"><h2 className="flex items-center gap-2 text-[11.5px] font-semibold text-muted"><span className="h-3 w-[3px] shrink-0 rounded-full bg-signal" aria-hidden />{title}</h2>{actions}</header>}
       <div className={pad ? 'p-4' : ''}>{children}</div>
     </section>
   )
@@ -195,6 +195,7 @@ export function Led({ on, total = 5, color = 'var(--color-signal)', chase = fals
 
 /** Robotic system chrome label, e.g. SYS // LIVE. Decorative only. */
 export function SysLabel({ children, tone = 'signal', live = false }: { children: ReactNode; tone?: 'signal' | 'ok' | 'warn' | 'bad' | 'violet' | 'faint'; live?: boolean }) {
-  const c = { signal: 'text-signal', ok: 'text-ok', warn: 'text-warn', bad: 'text-bad', violet: 'text-accent', faint: 'text-faint' }[tone]
-  return <span className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-medium uppercase tracking-[.16em] ${c}`} aria-hidden><span className={`size-1.5 rounded-[2px] bg-current ${live ? 'signal-dot' : ''}`} />{children}</span>
+  // cyan means "live"; a static label never borrows it
+  const c = { signal: live ? 'text-signal' : 'text-muted', ok: 'text-ok', warn: 'text-warn', bad: 'text-bad', violet: 'text-muted', faint: 'text-faint' }[tone]
+  return <span className={`inline-flex items-center gap-1.5 text-[11.5px] font-medium ${c}`} aria-hidden><span className={`size-1.5 rounded-[2px] bg-current ${live ? 'signal-dot' : ''}`} />{children}</span>
 }
