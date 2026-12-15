@@ -24,7 +24,9 @@ RUN useradd --system --uid 10001 --home /app --shell /usr/sbin/nologin flowpilot
  && mkdir -p /data && chown flowpilot /data
 WORKDIR /app
 COPY --from=deps /wheels /wheels
-RUN pip install --no-cache-dir --no-index --find-links=/wheels /wheels/* && rm -rf /wheels
+RUN pip install --no-cache-dir --no-index --find-links=/wheels /wheels/* && rm -rf /wheels \
+ # the app never needs a package manager at runtime; pip bundles its own msgpack/urllib3/setuptools copies that scanners flag
+ && pip uninstall -y pip setuptools wheel 2>/dev/null; rm -rf /usr/local/lib/python3.13/site-packages/pip* /usr/local/lib/python3.13/site-packages/setuptools* /usr/local/bin/pip*
 COPY alembic.ini ./
 COPY backend ./backend
 COPY --from=web /web/dist ./frontend/dist
