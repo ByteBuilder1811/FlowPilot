@@ -104,6 +104,7 @@ jobs:
           tags: flowpilot:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+          no-cache-filters: runtime   # re-run the OS security upgrade every build; a cached layer would miss newly published fixes
       - name: Trivy image scan (fixable HIGH/CRITICAL fail the build)
         uses: aquasecurity/trivy-action@v0.36.0
         with:
