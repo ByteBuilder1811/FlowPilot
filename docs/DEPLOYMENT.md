@@ -33,7 +33,7 @@ Set `OTEL_ENDPOINT=` (empty) to disable tracing, `OTEL_SAMPLE_RATIO=1.0` to trac
 Backend tests run against **SQLite and Postgres**; frontend typecheck + build; Playwright E2E; `pip-audit` + `npm audit`; Trivy for secrets, IaC misconfiguration and image CVEs; the built image is started and smoke-tested (`/api/ready`, `/metrics`, SPA); `terraform fmt/validate` + tflint.
 
 ## CD (`.github/workflows/deploy.yml`)
-Runs only after CI succeeds on `main`. GitHub OIDC assumes an IAM role that can only push to this ECR repository and update these two ECS services; **no AWS keys are stored in GitHub**. Images are tagged with the git SHA (the ECR repo is immutable). The API rolls first (it applies database migrations under a Postgres advisory lock), then the workers. ECS **deployment circuit breakers roll back automatically** if new tasks fail health checks. A post-deploy smoke test hits `/api/ready` through the public hostname.
+Manual only (run it from the Actions tab once the stack exists; it has never been provisioned). GitHub OIDC assumes an IAM role that can only push to this ECR repository and update these two ECS services; **no AWS keys are stored in GitHub**. Images are tagged with the git SHA (the ECR repo is immutable). The API rolls first (it applies database migrations under a Postgres advisory lock), then the workers. ECS **deployment circuit breakers roll back automatically** if new tasks fail health checks. A post-deploy smoke test hits `/api/ready` through the public hostname.
 
 ## First-time AWS setup (`infra/terraform`)
 Prerequisites (one-off, outside Terraform): an S3 bucket + DynamoDB table for remote state, and an IAM role for the infra workflow (`AWS_TERRAFORM_ROLE_ARN`).

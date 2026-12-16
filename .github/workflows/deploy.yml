@@ -1,11 +1,8 @@
 name: Deploy to AWS
 
-# Runs only after CI is green on main (or manually). Authenticates with GitHub OIDC: no long-lived AWS keys exist anywhere.
+# Manual only: the AWS stack in infra/terraform is prepared but has not been provisioned. Run this from the Actions tab
+# after `terraform apply` and the repo variables are set. Authenticates with GitHub OIDC (no long-lived AWS keys).
 on:
-  workflow_run:
-    workflows: [CI]
-    branches: [main]
-    types: [completed]
   workflow_dispatch:
 
 concurrency:
@@ -23,7 +20,6 @@ env:
 
 jobs:
   deploy:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     environment: production
     steps:
