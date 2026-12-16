@@ -17,6 +17,7 @@ import Insights from './pages/Insights'
 import Templates from './pages/Templates'
 import Knowledge from './pages/Knowledge'
 import Integrations from './pages/Integrations'
+import AuthGate from './components/AuthGate'
 import Security from './pages/Security'
 import SettingsPage from './pages/Settings'
 import { Empty } from './components/ui'
@@ -46,6 +47,6 @@ const router = createBrowserRouter([{
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <RouterProvider router={router} />
+    <AuthGate><RouterProvider router={router} /></AuthGate>
   </React.StrictMode>,
 )

@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Workflow, Bot, Activity, FlaskConical, GitCompareArrows, Plug, Settings, ShieldAlert, ShieldCheck, PanelLeftClose, PanelLeftOpen, BookOpen, Gauge, BarChart3, LayoutTemplate, Ellipsis, X } from 'lucide-react'
+import { LayoutDashboard, Workflow, Bot, Activity, FlaskConical, GitCompareArrows, Plug, Settings, ShieldAlert, ShieldCheck, PanelLeftClose, PanelLeftOpen, BookOpen, Gauge, BarChart3, LayoutTemplate, Ellipsis, X, LogOut } from 'lucide-react'
 import { api } from '../api'
+import { signOut, useAuth } from './AuthGate'
 import { useAsync } from '../hooks'
 import { SysLabel } from './ui'
 
@@ -94,6 +95,8 @@ const readPref = () => { try { return localStorage.getItem('fp.sidebar') } catch
 export default function Layout() {
   const { data, error } = useAsync(() => api.get('/api/dashboard'), [], 4000)
   const { pathname } = useLocation()
+  const auth = useAuth()
+  const user = auth?.mode === 'users' ? auth.user : null
   const [pref, setPref] = useState<string | null>(readPref)
   // Studio and run pages get the full canvas by default; an explicit choice always wins.
   const collapsed = pref ? pref === 'collapsed' : /^\/(workflows|runs)\/[^/]+/.test(pathname)
@@ -105,7 +108,7 @@ export default function Layout() {
       {/* mobile top bar */}
       <div className="glass-flat flex h-12 shrink-0 items-center gap-2.5 border-b border-line px-4 md:hidden">
         <LogoMark size={26} /><span className="font-display text-[15px] font-semibold tracking-tight">FlowPilot</span>
-        <span className="ml-auto flex items-center gap-1.5 text-[11.5px] text-ok font-medium"><span className="signal-dot size-1.5 rounded-full bg-ok" />local</span>
+        <span className="ml-auto flex items-center gap-1.5 text-[11.5px] text-ok font-medium"><span className="signal-dot size-1.5 rounded-full bg-ok" />{user ? <button onClick={signOut} className="text-muted underline">Sign out</button> : 'local'}</span>
       </div>
       <aside className={`glass-flat z-40 flex shrink-0 flex-col border-r border-line transition-[width] duration-200 max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:h-[60px] max-md:w-full max-md:flex-row max-md:border-r-0 max-md:border-t ${collapsed ? 'md:w-[64px]' : 'md:w-[232px]'}`}>
         <div className={`flex h-[60px] items-center gap-2.5 border-b border-line max-md:hidden ${collapsed ? 'justify-center px-0' : 'px-4'}`}>
@@ -128,9 +131,11 @@ export default function Layout() {
           {!collapsed && <div className="mb-2 rounded-lg border border-line bg-white/[.02] p-2.5">
             <div className="mb-1.5 flex items-center justify-between">{error ? <SysLabel tone="bad">SYS // NO SIGNAL</SysLabel> : data ? <SysLabel tone="ok" live>SYS // ONLINE</SysLabel> : <SysLabel tone="faint">SYS // BOOT</SysLabel>}
               {active > 0 && <span className="font-mono text-[10px] text-signal">{active} in flight</span>}</div>
-            <div className="flex items-center gap-2 text-ok"><span className="font-medium">Local workspace</span></div>
-            <div className="mt-1.5 flex items-start gap-1.5"><ShieldAlert className="mt-px size-3.5 shrink-0" />Single-user mode. Not hardened for multi-tenant use.</div>
+            <div className="flex items-center gap-2 text-ok"><span className="truncate font-medium">{user ? user.name : 'Local workspace'}</span></div>
+            {user ? <div className="mt-1 flex items-center justify-between gap-2"><span>Team mode · {user.role}</span><button onClick={signOut} className="text-muted underline hover:text-fg" data-testid="sign-out">Sign out</button></div>
+              : <div className="mt-1.5 flex items-start gap-1.5"><ShieldAlert className="mt-px size-3.5 shrink-0" />Single-user mode. Not hardened for multi-tenant use.</div>}
           </div>}
+          {collapsed && user && <button onClick={signOut} aria-label="Sign out" title="Sign out" data-testid="sign-out" className="mb-1 flex w-full justify-center rounded-lg py-1.5 text-muted hover:bg-white/[.05] hover:text-fg"><LogOut className="size-4" /></button>}
           <button onClick={() => setPref(collapsed ? 'expanded' : 'collapsed')} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-muted transition-colors hover:bg-white/[.05] hover:text-fg ${collapsed ? 'justify-center px-0' : ''}`}>
             {collapsed ? <PanelLeftOpen className="size-4" /> : <><PanelLeftClose className="size-4" /><span>Collapse</span></>}

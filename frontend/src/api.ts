@@ -6,17 +6,28 @@ export class ApiError extends Error {
   }
 }
 
-let tokenPromise: Promise<string> | null = null
-const token = () => (tokenPromise ??= fetch('/api/session').then(r => r.json()).then(j => j.token as string))
+export type AuthStatus = { mode: 'local' | 'users'; has_users: boolean; user: { id: string; email: string; name: string; role: string } | null; csrf: string | null }
+export const authStatus = () => fetch('/api/auth/status').then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<AuthStatus> })
+
+/** Headers a write needs: the local admin token in single-user mode, the signed-in user's CSRF token in team mode. */
+let writePromise: Promise<Record<string, string>> | null = null
+const writeHeaders = () => (writePromise ??= (async (): Promise<Record<string, string>> => {
+  const s = await authStatus()
+  if (s.mode === 'users') return s.csrf ? { 'X-FlowPilot-CSRF': s.csrf } : {}
+  return { 'X-FlowPilot-Token': (await (await fetch('/api/session')).json()).token as string }
+})().catch(e => { writePromise = null; throw e }))
 
 async function req<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  if (method !== 'GET') headers['X-FlowPilot-Token'] = await token()
+  if (method !== 'GET' && path !== '/api/auth/login') Object.assign(headers, await writeHeaders())
   const r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
   const text = await r.text()
   const data = text ? JSON.parse(text) : null
-  if (!r.ok) throw new ApiError(r.status, data?.detail ?? data)
+  if (!r.ok) {
+    if (data?.detail?.code === 'login_required') window.dispatchEvent(new Event('fp-signed-out'))   // session expired
+    throw new ApiError(r.status, data?.detail ?? data)
+  }
   return data as T
 }
 
