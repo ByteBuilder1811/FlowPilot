@@ -43,3 +43,27 @@ The **Security** page (`/security`) shows the results of `python -m redteam`: an
 
 ![Security page](artifacts/screenshots/10-security.png)
 ![Ablation](artifacts/screenshots/11-security-ablation.png)
+
+## Deployment (Railway)
+
+Deployed and verified on Railway on 2026-12-17 as a short test; the services are stopped, so there is no live URL.
+
+**Setup:** one project with three services: PostgreSQL, the app (this `Dockerfile`), and a worker (same image, start command `python -m backend.worker`). Only the app had a public domain.
+
+| Variable | app | worker |
+|---|---|---|
+| `FLOWPILOT_DB_URL` (`postgresql+psycopg://`, private network values) | yes | yes |
+| `FLOWPILOT_AUTH_MODE=users`, `FLOWPILOT_ENV=production` | yes | yes |
+| `FLOWPILOT_EMBEDDED_WORKER=0`, `FLOWPILOT_SINGLE_PROCESS=0` | yes | yes |
+| `FLOWPILOT_API_TOKEN`, `FLOWPILOT_MASTER_KEY` (generated secrets) | yes | same values |
+| `FLOWPILOT_ALLOWED_HOSTS` (public domain, `healthcheck.railway.app`), `PORT=8000` | yes | no |
+
+Health check path: `/api/ready`. The first admin is created once with `POST /api/auth/setup` using the API token.
+
+**Verified:** sign-in over HTTPS; a sample workflow succeeded with the app's embedded worker disabled; after redeploying the app the run history was still there. Anonymous requests for workflows and runs returned 401. Memory in use was about 0.4 GB across the three services.
+
+**Before leaving it public:** `/metrics` and the API docs are reachable without signing in.
+
+![A successful run on the Railway deployment](artifacts/screenshots/railway-run.jpg)
+
+The Terraform in `infra/terraform` (AWS) is prepared but has never been applied.
